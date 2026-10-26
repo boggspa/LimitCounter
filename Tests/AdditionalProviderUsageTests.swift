@@ -4183,6 +4183,11 @@ private func testMistralAccountsSignInToSeparateWebStores() throws {
     try expectEqual(ProviderWebSessionStore.identifier(for: first), identifier, "derived, so the same store every launch")
     try expectEqual(identifier.uuidString, "54199951-0BB7-5E22-8B61-FEF48D13F967", "the derivation never changes under a signed-in store")
     try expect(ProviderWebSessionStore.identifier(for: second) != identifier, "each account signs in on its own")
+    let kimi = ProviderAccountKey(providerID: .kimi, slot: "tw1234")
+    try expect(ProviderWebSessionStore.identifier(for: .primary(.kimi)) == nil, "the primary Kimi store stays compatible")
+    try expect(ProviderWebSessionStore.identifier(for: kimi) != nil, "secondary Kimi imports use their own browser store")
+    try expect(ProviderWebSessionStore.identifier(for: kimi) != identifier, "provider identity separates equal slots")
+    try expectEqual(ProviderWebSessionStore.identifier(for: kimi), ProviderWebSessionStore.identifier(for: kimi), "Kimi's store is stable")
     try expect(
         ProviderWebSessionStore.identifier(for: ProviderAccountKey(providerID: .cerebras, slot: "tw1234")) == nil,
         "providers whose background readers use the default store keep it"

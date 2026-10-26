@@ -1699,7 +1699,7 @@ nonisolated struct BrowserMeterResult<Value: Codable & Sendable>: Sendable {
 /// the dashboard with the default store stay off the list until those readers
 /// take the account's store too, or a second account would read the first.
 enum ProviderWebSessionStore {
-    static let providersWithAccountStores: Set<ProviderID> = [.mistral]
+    static let providersWithAccountStores: Set<ProviderID> = [.mistral, .kimi]
 
     /// Stable across launches, derived from the account key; `nil` means
     /// WebKit's default store.

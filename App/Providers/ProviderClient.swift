@@ -1942,11 +1942,15 @@ private nonisolated struct UsageEventContentKey: Hashable {
 /// the card keeps reflecting the latest live data.
 private func enrichEventsWithHistory(
     _ snapshot: QuotaSnapshot,
-    lookbackDays: Int = 60
+    lookbackDays: Int = 60,
+    account: ProviderAccountKey? = nil
 ) -> QuotaSnapshot {
     let horizon = Date().addingTimeInterval(-Double(lookbackDays) * 24 * 60 * 60)
     guard let previous = QuotaSnapshotStore.shared.loadSnapshots()
-        .first(where: { $0.providerID == snapshot.providerID }) else {
+        .first(where: { previous in
+            if let account { return previous.accountKey == account }
+            return previous.providerID == snapshot.providerID
+        }) else {
         return snapshot
     }
 
@@ -4550,17 +4554,22 @@ nonisolated enum KimiWebMembershipParser {
 
 actor KimiWebCredentialStore {
     static let shared = KimiWebCredentialStore()
+    private let updateFields: @MainActor ([String: String], ProviderAccountKey) -> Bool
 
-    func persist(_ tokens: KimiWebSessionTokens) async -> Bool {
+    init(updateFields: @escaping @MainActor ([String: String], ProviderAccountKey) -> Bool = {
+        KeychainService.shared.updateExtraFields($0, for: $1)
+    }) {
+        self.updateFields = updateFields
+    }
+
+    func persist(_ tokens: KimiWebSessionTokens, for account: ProviderAccountKey) async -> Bool {
         var updates = ["kimiWebAccessToken": tokens.accessToken]
         if let refreshToken = tokens.refreshToken {
             updates["kimiWebRefreshToken"] = refreshToken
         }
 
         let persistedUpdates = updates
-        let didPersist = await MainActor.run {
-            KeychainService.shared.updateExtraFields(persistedUpdates, for: .kimi)
-        }
+        let didPersist = await updateFields(persistedUpdates, account)
         if !didPersist {
             print("[KimiWebCredentialStore] Failed to persist rotated web-session tokens")
         }
@@ -4573,21 +4582,26 @@ actor KimiWebMembershipClient {
     static let webAPIBase = "https://www.kimi.ai/apiv2"
 
     private let session: URLSession
-    private let persistTokens: (KimiWebSessionTokens) async -> Bool
+    private let persistTokens: (KimiWebSessionTokens, ProviderAccountKey) async -> Bool
     /// The pair this client last renewed to, and the access token it
     /// replaced. A credential read before that renewal still carries the
     /// spent pair; presenting it again would fail, and the browser's copy of
     /// the session with it.
-    private var renewal: (replaced: String, tokens: KimiWebSessionTokens)?
+    private var renewals: [ProviderAccountKey: (replaced: String, tokens: KimiWebSessionTokens)] = [:]
 
     init(
         session: URLSession = .shared,
-        persistTokens: @escaping (KimiWebSessionTokens) async -> Bool = {
-            await KimiWebCredentialStore.shared.persist($0)
+        persistTokens: ((KimiWebSessionTokens) async -> Bool)? = nil,
+        persistAccountTokens: @escaping (KimiWebSessionTokens, ProviderAccountKey) async -> Bool = {
+            await KimiWebCredentialStore.shared.persist($0, for: $1)
         }
     ) {
         self.session = session
-        self.persistTokens = persistTokens
+        if let persistTokens {
+            self.persistTokens = { tokens, _ in await persistTokens(tokens) }
+        } else {
+            self.persistTokens = persistAccountTokens
+        }
     }
 
     /// Whether a kimi.ai web session is stored with this credential.
@@ -4618,6 +4632,7 @@ actor KimiWebMembershipClient {
     /// card can show. Throws only when rotated tokens could not be saved.
     func fetchUsageReport(
         credentials: ProviderCredential,
+        account: ProviderAccountKey = .primary(.kimi),
         monthly: Bool,
         fiveHour: Bool
     ) async throws -> KimiWebSessionOutcome {
@@ -4627,7 +4642,7 @@ actor KimiWebMembershipClient {
         }
         let refreshToken = normalizedField("kimiWebRefreshToken", credentials: credentials)
         var tokens = KimiWebSessionTokens(accessToken: accessToken, refreshToken: refreshToken)
-        if let renewal, renewal.replaced == accessToken {
+        if let renewal = renewals[account], renewal.replaced == accessToken {
             tokens = renewal.tokens
         }
 
@@ -4635,14 +4650,14 @@ actor KimiWebMembershipClient {
         var renewalProblem: String?
         if pass.unauthorized {
             if let refreshed = await refresh(tokens: tokens) {
-                renewal = (replaced: accessToken, tokens: refreshed)
                 tokens = refreshed
-                guard await persistTokens(tokens) else {
+                guard await persistTokens(tokens, account) else {
                     KimiLog.error("kimi.ai web session: renewed, but the rotated tokens could not be saved to Keychain")
                     throw ProviderFetchError.credentialExpired(
                         "Kimi refreshed the browser session, but Limit Counter could not save the rotated tokens. Unlock Keychain and import the Kimi browser session again."
                     )
                 }
+                renewals[account] = (replaced: accessToken, tokens: refreshed)
                 KimiLog.info("kimi.ai web session: renewed and saved the rotated tokens")
                 pass = await read(accessToken: tokens.accessToken, monthly: monthly, fiveHour: fiveHour)
                 if pass.unauthorized {
@@ -4764,6 +4779,9 @@ actor KimiWebMembershipClient {
     private func baseRequest(url: URL) -> URLRequest {
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.httpMethod = "POST"
+        // These requests identify the selected account with its bearer token.
+        // A cookie left by another account must not override that identity.
+        request.httpShouldHandleCookies = false
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -4939,7 +4957,7 @@ nonisolated enum KimiLog {
     }
 }
 
-public struct KimiProviderClient: ProviderClient, ProviderPartialRefreshReporting {
+public struct KimiProviderClient: AccountScopedProviderClient, ProviderPartialRefreshReporting {
     public let providerID: ProviderID = .kimi
 
     private let session: URLSession
@@ -4982,7 +5000,28 @@ public struct KimiProviderClient: ProviderClient, ProviderPartialRefreshReportin
         self.refreshBudgetSeconds = refreshBudgetSeconds
     }
 
+    init(
+        session: URLSession,
+        persistAccountWebSessionTokens: @escaping (KimiWebSessionTokens, ProviderAccountKey) async -> Bool
+    ) {
+        self.session = session
+        self.webMembershipClient = KimiWebMembershipClient(
+            session: session,
+            persistAccountTokens: persistAccountWebSessionTokens
+        )
+        self.codeWaitSeconds = 11
+        self.refreshBudgetSeconds = 16
+    }
+
     public func fetchSnapshot(credentials: ProviderCredential?) async throws -> QuotaSnapshot {
+        try await fetchSnapshot(credentials: credentials, account: .primary(.kimi), userInitiated: false)
+    }
+
+    public func fetchSnapshot(
+        credentials: ProviderCredential?,
+        account: ProviderAccountKey,
+        userInitiated: Bool
+    ) async throws -> QuotaSnapshot {
         guard let credentials else { throw ProviderFetchError.notConfigured }
         await refreshWarnings.set(nil)
 
@@ -5004,7 +5043,7 @@ public struct KimiProviderClient: ProviderClient, ProviderPartialRefreshReportin
         }
         let fiveHourTask = Task { () -> KimiWebSessionOutcome in
             guard hasWebSession else { return KimiWebSessionOutcome() }
-            return await Self.webReport(webClient, credentials: credentials, monthly: false, fiveHour: true)
+            return await Self.webReport(webClient, credentials: credentials, account: account, monthly: false, fiveHour: true)
         }
 
         // No task is cancelled when its wait runs out: a token renewal in
@@ -5026,7 +5065,7 @@ public struct KimiProviderClient: ProviderClient, ProviderPartialRefreshReportin
         let codeHasMonthly = (try? code.get())?.windows.contains { $0.windowKind == .monthly } ?? false
         if hasWebSession, !codeHasMonthly {
             let monthlyTask = Task {
-                await Self.webReport(webClient, credentials: credentials, monthly: true, fiveHour: false)
+                await Self.webReport(webClient, credentials: credentials, account: account, monthly: true, fiveHour: false)
             }
             let monthly = await KimiSourceWait.value(of: monthlyTask, within: deadline.timeIntervalSinceNow)
                 ?? KimiWebSessionOutcome(failure: "kimi.ai did not answer the monthly reading in time")
@@ -5040,30 +5079,37 @@ public struct KimiProviderClient: ProviderClient, ProviderPartialRefreshReportin
         // so per-turn activity events surface on the heatmap. Returns [] if
         // the sandbox denies the read (typical when the user only granted a
         // bookmark to `kimi-code.json` itself).
-        let cliEvents = loadLocalKimiEvents(credentials: credentials)
+        let hasOwnFolder = credentials.normalizedCustomEndpoint.map { !$0.hasPrefix("http") } == true
+            || credentials.kimiBookmarkData != nil
+        let cliEvents = account.isPrimary || hasOwnFolder ? loadLocalKimiEvents(credentials: credentials) : []
         // Additional source: AGBench's unified usage.json tracks every
         // run the user invokes through TaskWraith, including Kimi runs.
         // For users who drive activity through AGBench this is the
         // richer signal (61 records vs whatever wire.jsonl has on its
         // own). No-op when the user hasn't granted the bookmark.
-        let agbenchEvents = AGBenchUsageReader.loadEvents(forProviderKey: "kimi")
+        let agbenchEvents = account.isPrimary ? AGBenchUsageReader.loadEvents(forProviderKey: "kimi") : []
         let combinedEvents = cliEvents + agbenchEvents
         let merged = mergeEvents(into: assembled.snapshot, events: combinedEvents)
         // Preserve historical events whose source `wire.jsonl` has aged
         // past the 30-day modification-date window in
         // `KimiLocalTranscriptReader`. Same fix as Claude.
-        return enrichEventsWithHistory(merged)
+        return enrichEventsWithHistory(
+            merged.withAccount(slot: account.slot, label: nil, fingerprint: merged.accountFingerprint),
+            account: account
+        )
     }
 
     private static func webReport(
         _ client: KimiWebMembershipClient,
         credentials: ProviderCredential,
+        account: ProviderAccountKey,
         monthly: Bool,
         fiveHour: Bool
     ) async -> KimiWebSessionOutcome {
         do {
             return try await client.fetchUsageReport(
                 credentials: credentials,
+                account: account,
                 monthly: monthly,
                 fiveHour: fiveHour
             )

@@ -974,7 +974,7 @@ struct ProviderCredentialView: View {
             case .cursor:
                 CursorSessionImportView(onImport: handle, onClose: back)
             case .kimi:
-                KimiWebSessionImportView(onImport: handle, onClose: back)
+                KimiWebSessionImportView(account: account, onImport: handle, onClose: back)
             case .ollama:
                 OllamaSessionImportView(onImport: handle, onClose: back)
             case .mistral:

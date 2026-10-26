@@ -45,6 +45,8 @@ enum KimiUsageTestRunner {
         try testParsesWebMonthlyMembershipQuota()
         try await testMergesWebMonthlyQuotaWithCodeWindows()
         try await testRefreshesAndPersistsWebSessionTokens()
+        try await testWebRenewalPersistsToTheSelectedAccount()
+        try await testProviderKeepsAccountRenewalsSeparate()
         try await testPersistenceFailureStopsWebSessionRetry()
         try testImportsPlainTextAPIKey()
         try testImportsCLIOAuthJSONAsFileReference()
@@ -1330,6 +1332,74 @@ enum KimiUsageTestRunner {
             persistWebSessionTokens: { _ in false }
         ).fetchSnapshot(credentials: credentials)
         try expectEqual(try requiredWindow("5H", in: unsaved).percentageUsed, 5, "Kimi Code 5h when the renewal cannot be saved")
+    }
+
+    @MainActor
+    private static func testWebRenewalPersistsToTheSelectedAccount() async throws {
+        let primary = ProviderAccountKey.primary(.kimi)
+        let secondary = ProviderAccountKey(providerID: .kimi, slot: "second")
+        var saved: [ProviderAccountKey: [String: String]] = [
+            primary: ["kimiWebAccessToken": "primary-token", "bookmarkData": "primary-folder"],
+            secondary: ["kimiWebAccessToken": "old-secondary", "other": "keep"]
+        ]
+        let store = KimiWebCredentialStore(updateFields: { updates, account in
+            saved[account, default: [:]].merge(updates) { _, new in new }
+            return true
+        })
+        let accepted = await store.persist(KimiWebSessionTokens(accessToken: "new-secondary", refreshToken: "new-refresh"), for: secondary)
+        try expect(accepted, "selected account's renewal is durable")
+        try expectEqual(saved[primary]?["kimiWebAccessToken"], "primary-token", "secondary renewal leaves primary tokens intact")
+        try expectEqual(saved[primary]?["bookmarkData"], "primary-folder", "primary's folder stays intact")
+        try expectEqual(saved[secondary]?["kimiWebAccessToken"], "new-secondary", "renewal updates only the secondary slot")
+        try expectEqual(saved[secondary]?["other"], "keep", "unrelated metadata survives renewal")
+    }
+
+    private static func testProviderKeepsAccountRenewalsSeparate() async throws {
+        let primary = ProviderAccountKey.primary(.kimi)
+        let secondary = ProviderAccountKey(providerID: .kimi, slot: "second")
+        var persisted: [(ProviderAccountKey, String)] = []
+        var renewals = 0
+        KimiMockURLProtocol.requestHandler = { request in
+            let path = request.url!.path
+            try expect(!request.httpShouldHandleCookies || !path.contains("Get"), "web requests cannot inherit another account's cookies")
+            if path.contains("RefreshToken") {
+                renewals += 1
+                let body = #"{"access_token":"fresh-\#(renewals)","refresh_token":"refresh-\#(renewals)"}"#
+                return (HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, Data(body.utf8))
+            }
+            if request.url?.host == "api.kimi.com" {
+                return (HTTPURLResponse(url: request.url!, statusCode: 403, httpVersion: nil, headerFields: nil)!, Data())
+            }
+            let auth = request.value(forHTTPHeaderField: "Authorization") ?? ""
+            let fresh = auth.hasPrefix("Bearer fresh-")
+            let response = HTTPURLResponse(url: request.url!, statusCode: fresh ? 200 : 401, httpVersion: nil, headerFields: nil)!
+            guard fresh else { return (response, Data()) }
+            let used = auth == "Bearer fresh-1" ? 10.0 : 30.0
+            if path.contains("GetSubscriptionStats") {
+                return (response, Data("{\"subscription_balance\":{\"amount_used_ratio\":\(used / 100)}}".utf8))
+            }
+            return (response, webFiveHourJSON(used: Int(used), limit: 100, reset: "2099-09-27T14:08:23Z"))
+        }
+        defer { KimiMockURLProtocol.requestHandler = nil }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [KimiMockURLProtocol.self]
+        let client = KimiProviderClient(session: URLSession(configuration: configuration), persistAccountWebSessionTokens: { tokens, account in
+            persisted.append((account, tokens.accessToken))
+            return true
+        })
+        // Deliberately equal stale tokens: even an accidental duplicate import
+        // must not share a renewal or redirect persistence across account slots.
+        let credentials = ProviderCredential(extraFields: ["kimiWebAccessToken": "expired", "kimiWebRefreshToken": "refresh"])
+        let first = try await client.fetchSnapshot(credentials: credentials, account: primary, userInitiated: true)
+        let second = try await client.fetchSnapshot(credentials: credentials, account: secondary, userInitiated: true)
+        let again = try await client.fetchSnapshot(credentials: credentials, account: primary, userInitiated: true)
+        try expectEqual(renewals, 2, "each account renews its own pair; later reads reuse only their own")
+        try expectEqual(persisted.map { $0.0 }, [primary, secondary], "the account reaches durable token persistence")
+        try expectEqual(try requiredWindow("5H", in: first).used, 10, "primary usage")
+        try expectEqual(try requiredWindow("5H", in: second).used, 30, "secondary usage")
+        try expectEqual(try requiredWindow("5H", in: again).used, 10, "primary remains separate after refreshing secondary")
+        try expectEqual(second.accountKey, secondary, "secondary history stays stamped to its own slot")
+        try expectEqual(first.accountKey, primary, "the primary stays on its original slot")
     }
 
     private static func testWebSessionRenewsOnceForBothReadings() async throws {

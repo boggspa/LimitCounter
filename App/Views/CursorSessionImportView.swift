@@ -254,12 +254,22 @@ struct KimiWebSessionImportView: View {
     private func close() {
         if let onClose { onClose() } else { dismiss() }
     }
-    @State private var model = KimiWebSessionImportModel()
+    @State private var model: KimiWebSessionImportModel
     @State private var isImporting = false
     @State private var importError: String?
     @State private var showImportError = false
 
     private let startURL = URL(string: "https://www.kimi.ai/membership/subscription?tab=quota")!
+
+    init(
+        account: ProviderAccountKey = .primary(.kimi),
+        onImport: @escaping (Result<CredentialImportService.ImportedCredential, Error>) -> Void,
+        onClose: (() -> Void)? = nil
+    ) {
+        self.onImport = onImport
+        self.onClose = onClose
+        _model = State(initialValue: KimiWebSessionImportModel(account: account))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -353,8 +363,12 @@ struct KimiWebSessionImportView: View {
 
 @MainActor
 final class KimiWebSessionImportModel {
-    let browser = SignInBrowser()
+    let browser: SignInBrowser
     var webView: WKWebView { browser.webView }
+
+    init(account: ProviderAccountKey = .primary(.kimi)) {
+        browser = SignInBrowser(dataStore: ProviderWebSessionStore.dataStore(for: account))
+    }
 
     func load(startURL: URL) {
         guard webView.url == nil else { return }
