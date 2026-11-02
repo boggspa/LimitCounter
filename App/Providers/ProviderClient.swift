@@ -13379,7 +13379,7 @@ public struct ClaudeProviderClient: UserInitiatedProviderClient, AccountScopedPr
                 if let stale = context.cache.staleFallback() {
                     print("[ClaudeProvider] OAuth fetch failure (\(effectiveError)) — serving last successful OAuth snapshot to preserve meters")
                     let events = await eventsForOAuthEnrichment(context: context, credentials: credentials)
-                    let agbenchEvents = AGBenchUsageReader.loadEvents(forProviderKey: "claude")
+                    let agbenchEvents = claudeTaskWraithEvents(account: context.account)
                     return mergeEvents(
                 into: stale,
                 events: ClaudeHeatmapEventHistory.mergingAGBench(agbenchEvents, into: events)
@@ -13402,7 +13402,7 @@ public struct ClaudeProviderClient: UserInitiatedProviderClient, AccountScopedPr
         if let stale = context.cache.staleFallback() {
             print("[ClaudeProvider] OAuth token unavailable — serving last successful OAuth snapshot to preserve meters")
             let events = await eventsForOAuthEnrichment(context: context, credentials: credentials)
-            let agbenchEvents = AGBenchUsageReader.loadEvents(forProviderKey: "claude")
+            let agbenchEvents = claudeTaskWraithEvents(account: context.account)
             return mergeEvents(
                 into: stale,
                 events: ClaudeHeatmapEventHistory.mergingAGBench(agbenchEvents, into: events)
@@ -13413,7 +13413,7 @@ public struct ClaudeProviderClient: UserInitiatedProviderClient, AccountScopedPr
         let localSnapshot = try await loadLocalSnapshot(context: context, credentials: credentials, qos: .userInitiated)
         // Inject AGBench events here too so the local fallback path is
         // symmetric with the OAuth path above.
-        let agbenchEvents = AGBenchUsageReader.loadEvents(forProviderKey: "claude")
+        let agbenchEvents = claudeTaskWraithEvents(account: context.account)
         guard !agbenchEvents.isEmpty else { return localSnapshot }
         return mergeEvents(
             into: localSnapshot,
@@ -13447,7 +13447,7 @@ public struct ClaudeProviderClient: UserInitiatedProviderClient, AccountScopedPr
         let events = await eventsForOAuthEnrichment(context: context, credentials: credentials)
         // Plus AGBench's unified usage.json for any Claude runs driven
         // through TaskWraith. No-op without the bookmark.
-        let agbenchEvents = AGBenchUsageReader.loadEvents(forProviderKey: "claude")
+        let agbenchEvents = claudeTaskWraithEvents(account: context.account)
         let merged = mergeEvents(
             into: oauthSnapshot,
             events: ClaudeHeatmapEventHistory.mergingAGBench(agbenchEvents, into: events)
@@ -13523,6 +13523,12 @@ public struct ClaudeProviderClient: UserInitiatedProviderClient, AccountScopedPr
             return []
         }
         return snapshot.events
+    }
+
+    /// TaskWraith's usage file does not say which account ran, so its runs belong to the
+    /// primary account alone rather than repeating on every account's card.
+    private func claudeTaskWraithEvents(account: ProviderAccountKey) -> [UsageEvent] {
+        account.isPrimary ? AGBenchUsageReader.loadEvents(forProviderKey: "claude") : []
     }
 
     private func eventsForOAuthEnrichment(context: ClaudeAccountContext, credentials: ProviderCredential?) async -> [UsageEvent] {

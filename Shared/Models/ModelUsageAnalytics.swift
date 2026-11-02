@@ -105,40 +105,6 @@ enum ModelUsageSourceIdentity {
     }
 }
 
-/// Turns every account's `analyticsBuckets` into heatmap events, so a
-/// secondary or tertiary account's token usage lands in the same 30-day
-/// cells as the primary's. Day-granular buckets merge into the same
-/// 15-minute slots the request ledger uses, keyed per host and routed
-/// vendor so cells never blend two brands into one colour key. Hosts the
-/// ledger already replaces (`ledgerHosts`) are skipped, mirroring the
-/// swap the heatmap applies to card events.
-enum HeatmapAnalyticsBucketEvents {
-    static let slotSeconds: TimeInterval = 900
-
-    static func events(
-        from snapshots: [QuotaSnapshot],
-        cutoff: Date,
-        ledgerHosts: Set<ProviderID> = []
-    ) -> [(event: UsageEvent, host: ProviderID)] {
-        var merged: [String: (host: ProviderID, start: Date, model: String, tokens: Double)] = [:]
-        for snapshot in snapshots {
-            let host = snapshot.providerID == .codexTelemetry ? ProviderID.openai : snapshot.providerID
-            guard !ledgerHosts.contains(host) else { continue }
-            for bucket in snapshot.analyticsBuckets where bucket.hasUsage && bucket.startDate >= cutoff {
-                let slot = floor(bucket.startDate.timeIntervalSince1970 / slotSeconds) * slotSeconds
-                let model = bucket.model ?? "Provider usage"
-                let key = "\(host.rawValue)|\(ModelUsageDisplayIdentity.provider(model: model, source: host.rawValue))|\(slot)"
-                var value = merged[key] ?? (host, Date(timeIntervalSince1970: slot), model, 0)
-                value.tokens += bucket.totalTokens
-                merged[key] = value
-            }
-        }
-        return merged.values.map { value in
-            (UsageEvent(timestamp: value.start, tokens: value.tokens, model: value.model, type: .bucket), value.host)
-        }
-    }
-}
-
 /// Local-only normalized record. IDs are one-way hashes; no prompts, paths or credentials.
 nonisolated struct ModelUsageCall: Sendable {
     var id: String

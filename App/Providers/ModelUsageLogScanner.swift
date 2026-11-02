@@ -18,6 +18,13 @@ actor ModelUsageLogScanner {
 
     func scan(roots: [LocalModelUsageSource: URL], now: Date = Date(),
               progress: @Sendable (String) async -> Void = { _ in }) async throws -> ModelUsageArchive {
+        try await scan(accountRoots: roots.mapValues { [$0] }, now: now, progress: progress)
+    }
+
+    /// `accountRoots` holds one folder per account of a source. Every copy of a request
+    /// still resolves to one winner, so accounts sharing a folder or a log count once.
+    func scan(accountRoots: [LocalModelUsageSource: [URL]], now: Date = Date(),
+              progress: @Sendable (String) async -> Void = { _ in }) async throws -> ModelUsageArchive {
         let ledger = try ModelUsageLedger(url: directory.appendingPathComponent("requests-v1.sqlite"))
         let previousArchive = ModelUsageArchiveStore.load(from: directory)
         var coverage = previousArchive.coverage
@@ -25,9 +32,11 @@ actor ModelUsageLogScanner {
         // at most every two seconds; an unchanged refresh reports nothing.
         var reported = Date.distantPast
         for source in LocalModelUsageSource.allCases {
-            guard let root = roots[source] else { continue }
+            guard let roots = accountRoots[source], !roots.isEmpty else { continue }
             var failed = 0
-            var files = Self.logFiles(for: source, root: root, failed: &failed)
+            var seenFiles = Set<String>()
+            var files = roots.flatMap { Self.logFiles(for: source, root: $0, failed: &failed) }
+                .filter { seenFiles.insert($0.0.standardizedFileURL.path).inserted }
             files.sort { $0.1 > $1.1 }
             for (index, file) in files.enumerated() {
                 try Task.checkCancellation()

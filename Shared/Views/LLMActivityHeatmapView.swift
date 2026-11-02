@@ -34,17 +34,7 @@ public struct LLMActivityHeatmapView: View {
         let rollups = modelUsage?.buckets.filter { row in
             row.start >= cutoff && row.start <= Date() && ModelUsageSourceIdentity.replacedSnapshotHost(row.source) != nil
         } ?? []
-        let ledgerHosts = Set(rollups.compactMap { ModelUsageSourceIdentity.replacedSnapshotHost($0.source) })
-        // Every account's analytics buckets join the grid as token events, not
-        // just the primary's: a secondary or tertiary account's card carries the
-        // same `analyticsBuckets` payload, and its usage belongs in the same
-        // 30-day cells. Hosts the request ledger already replaces are skipped here,
-        // mirroring the event swap below.
-        for (event, host) in HeatmapAnalyticsBucketEvents.events(from: snapshots, cutoff: cutoff, ledgerHosts: ledgerHosts) {
-            providerMap[event.id] = host
-            events.append(event)
-        }
-        let hosts = ledgerHosts
+        let hosts = Set(rollups.compactMap { ModelUsageSourceIdentity.replacedSnapshotHost($0.source) })
         events.removeAll { event in
             guard let host = providerMap[event.id] else { return false }
             return hosts.contains(host)

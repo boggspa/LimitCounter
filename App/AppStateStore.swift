@@ -374,6 +374,14 @@ final class AppStateStore: ObservableObject {
         }
     }
 
+    /// Every account whose folder a history source reads: the primary grant first, then
+    /// each secondary account. A second Codex account is a CODEX_HOME grant on the Codex
+    /// provider, because telemetry itself has only the one account.
+    private static func modelUsageAccounts(primaryGrant provider: ProviderID) -> [ProviderAccountKey] {
+        let accountProvider: ProviderID = provider == .codexTelemetry ? .openai : provider
+        return [.primary(provider)] + ProviderAccountRegistry.shared.keys(for: accountProvider).filter { !$0.isPrimary }
+    }
+
     /// Runs independently of quota refresh, so a first historical backfill cannot
     /// block the menu bar or short-window meters. A second refresh reuses the task.
     func refreshModelUsage() {
@@ -383,7 +391,7 @@ final class AppStateStore: ObservableObject {
             isIndexingModelUsage = true
             modelUsageSyncError = nil
             #if os(macOS)
-            var roots: [LocalModelUsageSource: URL] = [:]
+            var roots: [LocalModelUsageSource: [URL]] = [:]
             var opened: [URL] = []
             var releases: [() -> Void] = []
             defer {
@@ -395,22 +403,24 @@ final class AppStateStore: ObservableObject {
                     // TaskWraith's data folder has one shared grant rather than a provider credential.
                     if source == .taskwraith, let scoped = AGBenchBookmarkStore.startAccess() {
                         releases.append(scoped.stop)
-                        roots[source] = scoped.url
+                        roots[source] = [scoped.url]
                     }
                     continue
                 }
-                guard let credential = analyticsKeychain.credential(for: provider) else { continue }
-                let bookmark = credential.bookmarkData ?? credential.extraFields?["bookmarkData"].flatMap { Data(base64Encoded: $0) }
-                if let bookmark {
-                    var stale = false
-                    if let url = try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope,
-                        relativeTo: nil, bookmarkDataIsStale: &stale) {
-                        if url.startAccessingSecurityScopedResource() { opened.append(url) }
-                        roots[source] = url
+                for account in Self.modelUsageAccounts(primaryGrant: provider) {
+                    guard let credential = analyticsKeychain.credential(for: account) else { continue }
+                    let bookmark = credential.bookmarkData ?? credential.extraFields?["bookmarkData"].flatMap { Data(base64Encoded: $0) }
+                    if let bookmark {
+                        var stale = false
+                        if let url = try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope,
+                            relativeTo: nil, bookmarkDataIsStale: &stale) {
+                            if url.startAccessingSecurityScopedResource() { opened.append(url) }
+                            roots[source, default: []].append(url)
+                        }
+                    } else if let path = credential.customEndpoint, path.hasPrefix("/") {
+                        // This path was explicitly saved in provider setup. No home-directory search.
+                        roots[source, default: []].append(URL(fileURLWithPath: path))
                     }
-                } else if let path = credential.customEndpoint, path.hasPrefix("/") {
-                    // This path was explicitly saved in provider setup. No home-directory search.
-                    roots[source] = URL(fileURLWithPath: path)
                 }
             }
             guard !roots.isEmpty else {
@@ -418,7 +428,7 @@ final class AppStateStore: ObservableObject {
                 return
             }
             do {
-                let archive = try await ModelUsageLogScanner.shared.scan(roots: roots) { [weak self] message in
+                let archive = try await ModelUsageLogScanner.shared.scan(accountRoots: roots) { [weak self] message in
                     await MainActor.run { self?.modelUsageStatus = message }
                 }
                 modelUsage = archive
