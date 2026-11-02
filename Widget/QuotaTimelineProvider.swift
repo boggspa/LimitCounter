@@ -974,12 +974,44 @@ private struct ActivityHeatmapGrid: View {
                     events.append(event)
                 }
             }
+
+            // Every account's analytics buckets join the widget grid as token
+            // events, so a secondary or tertiary account's usage shows up in the
+            // same cells as the primary's. The widget has no request ledger, so
+            // no host is skipped here.
+            for (event, host) in Self.analyticsBucketEvents(for: snapshot, cutoff: cutoff) {
+                providerByEventID[event.id] = host
+                if seen.insert(event.id).inserted {
+                    events.append(event)
+                }
+            }
         }
 
         self.providerByEventID = providerByEventID
         self.bucketMap = Dictionary(grouping: events) { event in
             Self.bucketKey(for: event.timestamp, rows: rows, calendar: calendar)
         }
+    }
+
+    /// Local mirror of `HeatmapAnalyticsBucketEvents.events(from:cutoff:ledgerHosts:)`
+    /// in `Shared/Models/ModelUsageAnalytics.swift`: the widget extension target
+    /// does not compile that file, so the same 15-minute slot merge lives here.
+    /// One account at a time keeps the host attribution exact.
+    private static func analyticsBucketEvents(
+        for snapshot: QuotaSnapshot,
+        cutoff: Date
+    ) -> [(event: UsageEvent, host: ProviderID)] {
+        let host = snapshot.providerID == .codexTelemetry ? ProviderID.openai : snapshot.providerID
+        var merged: [String: (start: Date, model: String, tokens: Double)] = [:]
+        for bucket in snapshot.analyticsBuckets where bucket.hasUsage && bucket.startDate >= cutoff {
+            let slot = floor(bucket.startDate.timeIntervalSince1970 / 900) * 900
+            let model = bucket.model ?? "Provider usage"
+            let key = "\(model)|\(slot)"
+            var value = merged[key] ?? (Date(timeIntervalSince1970: slot), model, 0)
+            value.tokens += bucket.totalTokens
+            merged[key] = value
+        }
+        return merged.values.map { (UsageEvent(timestamp: $0.start, tokens: $0.tokens, model: $0.model, type: .bucket), host) }
     }
 
     var body: some View {

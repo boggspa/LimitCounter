@@ -172,6 +172,51 @@ struct ModelUsageAnalyticsTests {
         expect(scanned == rescanned, "An unchanged refresh preserves archive date and compressed bytes")
         expect(scanned.coverage.first?.malformedLines == 2, "Partial coverage is recorded")
         expect(ModelUsageTotals(scanned.buckets).requests == 1, "Scanner indexed the fixture")
+
+        // MARK: Heatmap analytics-bucket events cover every account
+
+        func accountSnapshot(_ provider: ProviderID, slot: String, buckets: [UsageAnalyticsBucket]) -> QuotaSnapshot {
+            QuotaSnapshot(
+                providerID: provider,
+                displayName: provider.snapshotDisplayName,
+                events: [],
+                analyticsBuckets: buckets,
+                accountSlot: slot,
+                accountLabel: slot.isEmpty ? nil : "Work"
+            )
+        }
+        func dayBucket(_ start: String, model: String, input: Double, output: Double) -> UsageAnalyticsBucket {
+            let startDate = date(start)
+            return UsageAnalyticsBucket(
+                startDate: startDate,
+                endDate: startDate.addingTimeInterval(86_400),
+                model: model,
+                inputTokens: input,
+                outputTokens: output,
+                source: .localEstimate
+            )
+        }
+        let primary = accountSnapshot(.mistral, slot: "", buckets: [dayBucket("2026-09-20T00:00:00Z", model: "devstral", input: 1_000, output: 500)])
+        let secondary = accountSnapshot(.mistral, slot: "work1", buckets: [dayBucket("2026-09-20T00:00:00Z", model: "devstral", input: 2_000, output: 500)])
+        let tertiary = accountSnapshot(.grok, slot: "team2", buckets: [dayBucket("2026-09-21T00:00:00Z", model: "grok-4", input: 300, output: 100)])
+        let old = accountSnapshot(.mistral, slot: "old", buckets: [dayBucket("2026-08-01T00:00:00Z", model: "devstral", input: 9_000, output: 0)])
+        let bucketEvents = HeatmapAnalyticsBucketEvents.events(
+            from: [primary, secondary, tertiary, old],
+            cutoff: date("2026-08-25T00:00:00Z")
+        )
+        expect(bucketEvents.count == 2, "Buckets merge per host+vendor+slot; the out-of-window bucket is dropped")
+        let mistralEvent = bucketEvents.first { $0.host == .mistral }
+        close(mistralEvent?.event.tokens ?? 0, 4_000, "Primary and secondary accounts of one provider merge into one cell event")
+        expect(bucketEvents.contains { $0.host == .grok && ($0.event.tokens ?? 0) == 400 }, "A tertiary account of another provider counts too")
+        expect(bucketEvents.allSatisfy { $0.event.type == .bucket }, "Analytics buckets become bucket events")
+        // A host the request ledger replaces is skipped, mirroring the event swap.
+        let ledgered = HeatmapAnalyticsBucketEvents.events(from: [primary], cutoff: date("2026-08-25T00:00:00Z"), ledgerHosts: [.mistral])
+        expect(ledgered.isEmpty, "Ledger-replaced hosts do not double-count through their card buckets")
+        // codexTelemetry buckets coalesce onto the openai host, like their events.
+        let telemetry = accountSnapshot(.codexTelemetry, slot: "", buckets: [dayBucket("2026-09-20T00:00:00Z", model: "gpt-6-sol", input: 100, output: 0)])
+        let coalesced = HeatmapAnalyticsBucketEvents.events(from: [telemetry], cutoff: date("2026-08-25T00:00:00Z"))
+        expect(coalesced.count == 1 && coalesced[0].host == .openai, "Codex telemetry buckets attribute to the Codex host")
+
         print("Model usage analytics: \(checks) checks passed")
     }
 }
