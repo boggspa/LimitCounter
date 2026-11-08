@@ -394,6 +394,7 @@ final class AppStateStore: ObservableObject {
             var roots: [LocalModelUsageSource: [URL]] = [:]
             var opened: [URL] = []
             var releases: [() -> Void] = []
+            var hubAccounts: [ProviderHubAccount] = []
             defer {
                 for url in opened { url.stopAccessingSecurityScopedResource() }
                 for release in releases { release() }
@@ -416,19 +417,35 @@ final class AppStateStore: ObservableObject {
                             relativeTo: nil, bookmarkDataIsStale: &stale) {
                             if url.startAccessingSecurityScopedResource() { opened.append(url) }
                             roots[source, default: []].append(url)
+                            // Provider Hub names a folder account by the digest of its folder,
+                            // so the same grant identifies the same account in both apps.
+                            hubAccounts.append(ProviderHubAccount(key: account,
+                                label: ProviderAccountRegistry.shared.label(for: account) ?? account.slot,
+                                folderSHA256: ProviderHubUsageReader.folderDigest(url)))
                         }
                     } else if let path = credential.customEndpoint, path.hasPrefix("/") {
                         // This path was explicitly saved in provider setup. No home-directory search.
-                        roots[source, default: []].append(URL(fileURLWithPath: path))
+                        let url = URL(fileURLWithPath: path)
+                        roots[source, default: []].append(url)
+                        hubAccounts.append(ProviderHubAccount(key: account,
+                            label: ProviderAccountRegistry.shared.label(for: account) ?? account.slot,
+                            folderSHA256: ProviderHubUsageReader.folderDigest(url)))
                     }
                 }
             }
-            guard !roots.isEmpty else {
+            // Provider Hub's own usage ledger, when the user has granted its folder.
+            var hubFolder: URL?
+            if let scoped = ProviderHubBookmarkStore.startAccess() {
+                releases.append(scoped.stop)
+                hubFolder = scoped.url
+            }
+            guard !roots.isEmpty || hubFolder != nil else {
                 modelUsageStatus = "Connect Codex, Claude, Grok, Gemini, Kimi or Mistral Vibe folders in provider setup, or TaskWraith's data folder in Settings, to index model usage."
                 return
             }
             do {
-                let archive = try await ModelUsageLogScanner.shared.scan(accountRoots: roots) { [weak self] message in
+                let archive = try await ModelUsageLogScanner.shared.scan(accountRoots: roots, hubFolder: hubFolder,
+                    hubAccounts: hubAccounts) { [weak self] message in
                     await MainActor.run { self?.modelUsageStatus = message }
                 }
                 modelUsage = archive

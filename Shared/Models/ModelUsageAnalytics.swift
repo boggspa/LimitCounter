@@ -59,8 +59,9 @@ nonisolated enum LocalModelUsageSource: String, CaseIterable, Codable, Sendable 
 /// Attribution for archive sources on every surface (dashboard, heatmap, iPhone).
 /// A source that spans providers, or one this build does not know, claims none
 /// rather than borrowing another provider's identity.
-enum ModelUsageSourceIdentity {
+nonisolated enum ModelUsageSourceIdentity {
     static func host(_ source: String) -> ProviderID? {
+        if let provider = hubProvider(source) { return hubHost(provider) }
         switch source {
         case "codex": return .openai
         case "claude": return .claude
@@ -72,7 +73,60 @@ enum ModelUsageSourceIdentity {
         }
     }
 
+    /// A Provider Hub source: `hub:codex`, `hub:codex:k3f9x1` for a Limit
+    /// Counter account slot, or `hub:codex:media` for a Hub account this app
+    /// does not track. The provider is the part between `hub:` and the next colon.
+    static func hubProvider(_ source: String) -> String? {
+        guard source.hasPrefix("hub:") else { return nil }
+        let provider = source.dropFirst(4).split(separator: ":").first.map(String.init) ?? ""
+        return provider.isEmpty ? nil : provider
+    }
+
+    /// The account a Hub source names, if it names one.
+    static func hubAccount(_ source: String) -> String? {
+        guard let provider = hubProvider(source) else { return nil }
+        let parts = source.dropFirst(4).split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count > 1 else { return nil }
+        let account = parts[1]
+        return account.isEmpty ? nil : account
+    }
+
+    /// Whether a source is Provider Hub's usage ledger rather than a local log.
+    static func isHub(_ source: String) -> Bool { hubProvider(source) != nil }
+
+    /// The Limit Counter provider a Hub provider name stands for.
+    static func hubHost(_ provider: String) -> ProviderID? {
+        switch provider {
+        case "codex": return .openai
+        case "claude": return .claude
+        case "gemini": return .gemini
+        case "grok": return .grok
+        case "kimi": return .kimi
+        case "mistral": return .mistral
+        case "antigravity": return .antigravity
+        case "minimax": return .minimax
+        case "deepseek": return .deepseek
+        case "cerebras": return .cerebras
+        case "ollama": return .ollama
+        case "openrouter": return .openrouter
+        case "qwen": return .qwen
+        case "mimo": return .mimo
+        case "meta": return .meta
+        case "cursor": return .cursor
+        case "x": return .x
+        case "devin": return .devin
+        case "openai": return .openaiAPI
+        default: return nil
+        }
+    }
+
     static func title(_ source: String) -> String {
+        if let provider = hubProvider(source) {
+            let host = hubHost(provider)
+            let name = host?.displayName ?? provider.capitalized
+            if let account = hubAccount(source) { return "Hub · \(name) · \(account)" }
+            return "Hub · \(name)"
+        }
         switch source {
         case "codex": return "Codex local"
         case "claude": return "Claude Code local"
@@ -86,6 +140,9 @@ enum ModelUsageSourceIdentity {
     }
 
     static func detail(_ source: String, files: Int) -> String {
+        if isHub(source) {
+            return "\(files) Provider Hub requests · permanent usage ledger"
+        }
         switch source {
         case "codex", "claude": return "\(files) logs · request deduplication · up to 366 days"
         case "taskwraith": return "\(files) files · private Codex and Kimi transcripts · other runs where no provider log reaches"

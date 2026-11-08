@@ -32,8 +32,11 @@ public struct LLMActivityHeatmapView: View {
         // through their cards' events, so they are never added a second time.
         let cutoff = Date().addingTimeInterval(-31 * 86400)
         let rollups = modelUsage?.buckets.filter { row in
-            row.start >= cutoff && row.start <= Date() && ModelUsageSourceIdentity.replacedSnapshotHost(row.source) != nil
+            row.start >= cutoff && row.start <= Date()
+                && (ModelUsageSourceIdentity.replacedSnapshotHost(row.source) != nil || ModelUsageSourceIdentity.isHub(row.source))
         } ?? []
+        // Only the ledger sources that stand in for a card's own events replace them.
+        // Provider Hub's rows add to the grid instead: they record requests no card knows.
         let hosts = Set(rollups.compactMap { ModelUsageSourceIdentity.replacedSnapshotHost($0.source) })
         events.removeAll { event in
             guard let host = providerMap[event.id] else { return false }
@@ -45,7 +48,8 @@ public struct LLMActivityHeatmapView: View {
         // on one, so no row changes cell.
         var merged: [String: (host: ProviderID, start: Date, model: String, tokens: Double)] = [:]
         for row in rollups {
-            guard let host = ModelUsageSourceIdentity.replacedSnapshotHost(row.source) else { continue }
+            guard let host = ModelUsageSourceIdentity.replacedSnapshotHost(row.source)
+                    ?? (ModelUsageSourceIdentity.isHub(row.source) ? ModelUsageSourceIdentity.host(row.source) : nil) else { continue }
             let slot = floor(row.start.timeIntervalSince1970 / 900) * 900
             let key = "\(host.rawValue)|\(ModelUsageDisplayIdentity.provider(model: row.model, source: host.rawValue))|\(slot)"
             var value = merged[key] ?? (host, Date(timeIntervalSince1970: slot), row.model, 0)

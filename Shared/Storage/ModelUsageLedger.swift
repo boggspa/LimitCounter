@@ -192,6 +192,63 @@ nonisolated final class ModelUsageLedger {
         try metaValue(Self.changedKey).flatMap(Int64.init).map { Date(timeIntervalSince1970: Double($0)) }
     }
 
+    /// Removes every row of the sources whose name starts with `prefix`, and the file
+    /// metadata that described them. A reader that re-reads its source from scratch uses
+    /// this first, so a source that has shrunk, changed its naming or lost an account
+    /// leaves nothing of itself behind.
+    func clearSources(withPrefix prefix: String) throws {
+        try execute("BEGIN IMMEDIATE")
+        do {
+            let earliest = try prepare("SELECT MIN(at) FROM calls WHERE source LIKE ?")
+            defer { sqlite3_finalize(earliest) }
+            bind(prefix + "%", 1, earliest)
+            var earliestAt: Double?
+            if sqlite3_step(earliest) == SQLITE_ROW, sqlite3_column_type(earliest, 0) != SQLITE_NULL {
+                earliestAt = sqlite3_column_double(earliest, 0)
+            }
+            let deleteCalls = try prepare("DELETE FROM calls WHERE source LIKE ?")
+            defer { sqlite3_finalize(deleteCalls) }
+            bind(prefix + "%", 1, deleteCalls); try step(deleteCalls)
+            let deleteFiles = try prepare("DELETE FROM files WHERE source LIKE ?")
+            defer { sqlite3_finalize(deleteFiles) }
+            bind(prefix + "%", 1, deleteFiles); try step(deleteFiles)
+            // The removed rows' own days must be rebuilt, so the rollup drops their tokens.
+            if let earliestAt {
+                let earliestWhole = Int64(floor(earliestAt)) - 1
+                let known = try metaValue(Self.changedKey).flatMap(Int64.init)
+                if known == nil || known! > earliestWhole {
+                    try setMetaValue(String(earliestWhole), for: Self.changedKey)
+                }
+            }
+            try execute("""
+                INSERT INTO meta VALUES('generation','1')
+                ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT)
+                """)
+            try execute("COMMIT")
+        } catch {
+            try? execute("ROLLBACK")
+            throw error
+        }
+    }
+
+    /// The calls the other sources hold near a moment, so a reader can tell a request
+    /// a transcript already records from one only it knows about.
+    func callsNear(from: Date, to: Date, excludingPrefix prefix: String) throws
+        -> [(source: String, at: Date, output: Double, total: Double)] {
+        let statement = try prepare("SELECT source,at,output,total FROM calls WHERE at>=?1 AND at<=?2 AND source NOT LIKE ?3")
+        defer { sqlite3_finalize(statement) }
+        sqlite3_bind_double(statement, 1, from.timeIntervalSince1970)
+        sqlite3_bind_double(statement, 2, to.timeIntervalSince1970)
+        bind(prefix + "%", 3, statement)
+        var result: [(source: String, at: Date, output: Double, total: Double)] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            guard let text = sqlite3_column_text(statement, 0) else { continue }
+            result.append((String(cString: text), Date(timeIntervalSince1970: sqlite3_column_double(statement, 1)),
+                           sqlite3_column_double(statement, 2), sqlite3_column_double(statement, 3)))
+        }
+        return result
+    }
+
     /// The watermarks the last committed rollup ended with.
     func watermarks() throws -> [String: Date]? {
         guard let text = try metaValue(Self.watermarksKey),

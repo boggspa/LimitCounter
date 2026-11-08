@@ -132,7 +132,9 @@ nonisolated enum ModelRateCatalog {
 
     static func resolve(source: String, model: String) -> ModelRate? {
         let name = model.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        let provider = source == "openaiAPI" || source == "openai" ? "codex" : source
+        // A Provider Hub source names the provider it served: "hub:codex:k3f9x1".
+        let provider = source == "openaiAPI" || source == "openai" ? "codex"
+            : ModelUsageSourceIdentity.hubProvider(source) ?? source
         if let exact = exactRate(provider: provider, model: name) { return exact }
         if let alias = nativeAliases["\(provider)/\(name)"] { return exactRate(provider: provider, model: alias) }
 

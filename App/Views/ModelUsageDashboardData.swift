@@ -137,7 +137,9 @@ struct ModelUsageInsightData {
         }
         // Cards that keep only per-event totals, for providers no ledger or bucket history
         // covers: the split is unknown, so tokens stay unsplit and any estimate a range.
-        var covered = Set(ledgerSources.compactMap(ModelUsageSourceIdentity.host))
+        // A Provider Hub row adds to a provider's history; it does not stand in for the
+        // card's own events, so it never marks a provider as covered.
+        var covered = Set(ledgerSources.filter { !ModelUsageSourceIdentity.isHub($0) }.compactMap(ModelUsageSourceIdentity.host))
         if ledgerSources.contains("codex") { covered.insert(.codexTelemetry) }
         var seenEvents = Set<UUID>()
         for snapshot in snapshots where snapshot.analyticsBuckets.isEmpty && !covered.contains(snapshot.providerID) {
