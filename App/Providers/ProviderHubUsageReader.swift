@@ -210,7 +210,12 @@ enum ProviderHubBookmarkStore {
 
     /// Where Provider Hub keeps its state, so the grant panel can open there.
     static var suggestedStateFolder: URL {
-        let applicationSupport = FileManager.default.homeDirectoryForCurrentUser
+        #if os(macOS)
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        #else
+        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        #endif
+        let applicationSupport = home
             .appendingPathComponent("Library/Application Support", isDirectory: true)
         return applicationSupport.appendingPathComponent("Provider Hub Preview", isDirectory: true)
     }
