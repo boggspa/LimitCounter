@@ -504,6 +504,74 @@ private func testAntigravityParsesOfficialOAuthEnvelope() throws {
     try expect(session.expiry != nil, "Antigravity fractional expiry should parse")
 }
 
+private func testAntigravityDecodesKeychainSignIn() throws {
+    let envelope = """
+    {"auth_method":"consumer","id_token_email":"someone@example.com","writer_id":"w",\
+    "token":{"access_token":"keychain-access","refresh_token":"keychain-refresh",\
+    "token_type":"Bearer","expiry":"2026-11-14T08:43:18.869342Z","expires_in":3599}}
+    """
+    let base64 = Data("go-keyring-base64:\(Data(envelope.utf8).base64EncodedString())\n".utf8)
+    let decoded = try AntigravityCLISignIn.sessionData(fromKeychainPayload: base64)
+        ?? { throw AdditionalProviderTestError.failure("go-keyring base64 payload was not decoded") }()
+    let session = try AntigravityOAuthSessionParser.parse(decoded)
+    try expectEqual(session.accessToken, "keychain-access", "Keychain access token")
+    try expectEqual(session.refreshToken, "keychain-refresh", "Keychain refresh token")
+    try expect(session.expiry != nil, "Keychain expiry should parse")
+
+    let hex = Data(envelope.utf8).map { String(format: "%02x", $0) }.joined()
+    try expectEqual(
+        AntigravityCLISignIn.sessionData(fromKeychainPayload: Data("go-keyring-encoded:\(hex)".utf8)),
+        Data(envelope.utf8),
+        "go-keyring hex payload"
+    )
+    try expectEqual(
+        AntigravityCLISignIn.sessionData(fromKeychainPayload: Data(envelope.utf8)),
+        Data(envelope.utf8),
+        "Plain JSON keychain payload"
+    )
+    try expect(
+        AntigravityCLISignIn.sessionData(fromKeychainPayload: Data("not-a-sign-in".utf8)) == nil,
+        "Unknown keychain payloads are rejected"
+    )
+}
+
+private func testAntigravityKeychainSignInIsOnlyForTheDefaultFolder() throws {
+    let home = FileManager.default.temporaryDirectory
+        .appendingPathComponent("limit-counter-antigravity-home-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: home) }
+    let defaultRoot = home.appendingPathComponent(".gemini/antigravity-cli", isDirectory: true)
+    let seatRoot = home.appendingPathComponent(".antigravity-seat/.gemini/antigravity-cli", isDirectory: true)
+    try FileManager.default.createDirectory(at: defaultRoot, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: seatRoot, withIntermediateDirectories: true)
+
+    try expect(
+        AntigravityCLISignIn.isDefaultCLIFolder(defaultRoot, homeDirectory: home.path),
+        "Default CLI folder uses the Keychain"
+    )
+    try expect(
+        AntigravityCLISignIn.isDefaultCLIFolder(defaultRoot, homeDirectory: home.path + "/"),
+        "A trailing slash on the home path still matches"
+    )
+    try expect(
+        !AntigravityCLISignIn.isDefaultCLIFolder(seatRoot, homeDirectory: home.path),
+        "Another profile's folder must not borrow the default Keychain sign-in"
+    )
+
+    try expect(
+        AntigravityCLISignIn.folderProvidesSignIn(defaultRoot, homeDirectory: home.path),
+        "Default folder without a token file is still usable"
+    )
+    try expect(
+        !AntigravityCLISignIn.folderProvidesSignIn(seatRoot, homeDirectory: home.path),
+        "Other folder without a token file is not usable"
+    )
+    try Data("{}".utf8).write(to: seatRoot.appendingPathComponent(AntigravityCLISignIn.tokenFileName))
+    try expect(
+        AntigravityCLISignIn.folderProvidesSignIn(seatRoot, homeDirectory: home.path),
+        "Other folder with its own token file is usable"
+    )
+}
+
 private func testAntigravityImportAcceptsOfficialCLIDataFolder() throws {
     let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("limit-counter-antigravity-tests-\(UUID().uuidString)", isDirectory: true)
@@ -4211,6 +4279,8 @@ private enum AdditionalProviderUsageTestRunner {
         try testAntigravityFailsClosedWithoutBothGeminiBuckets()
         try testAntigravityParsesFractionalSecondResetTimes()
         try testAntigravityParsesOfficialOAuthEnvelope()
+        try testAntigravityDecodesKeychainSignIn()
+        try testAntigravityKeychainSignInIsOnlyForTheDefaultFolder()
         try testAntigravityImportAcceptsOfficialCLIDataFolder()
         try testAntigravityRefreshCadenceLoopsFourSevenSixteenThreeTwentyOne()
         try testMistralCatalogueRatesAndCharsEstimate()

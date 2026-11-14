@@ -342,7 +342,7 @@ public struct AntigravityProviderClient: UserInitiatedProviderClient {
 
         if await AntigravityUsageCache.shared.beginFetch(for: tokenFileURL, userInitiated: userInitiated) {
             do {
-                let fetched = try await fetchObservation(tokenFileURL: tokenFileURL)
+                let fetched = try await fetchObservation(access: access)
                 await AntigravityUsageCache.shared.store(fetched, for: tokenFileURL)
                 observation = fetched
             } catch {
@@ -371,16 +371,49 @@ public struct AntigravityProviderClient: UserInitiatedProviderClient {
         throw ProviderFetchError.notConfigured
     }
 
-    private func fetchObservation(tokenFileURL: URL) async throws -> AntigravityUsageObservation {
-        let values = try tokenFileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-        guard values.isRegularFile == true,
-              let fileSize = values.fileSize,
-              fileSize > 0,
-              fileSize <= 1_048_576 else {
-            throw ProviderFetchError.invalidCredential
+    private func signInData(for access: AntigravitySessionAccess) async throws -> Data {
+        let tokenFileURL = access.tokenFileURL
+        if FileManager.default.fileExists(atPath: tokenFileURL.path) {
+            let values = try tokenFileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values.isRegularFile == true,
+                  let fileSize = values.fileSize,
+                  fileSize > 0,
+                  fileSize <= 1_048_576 else {
+                throw ProviderFetchError.invalidCredential
+            }
+            return try Data(contentsOf: tokenFileURL, options: .mappedIfSafe)
         }
 
-        let tokenData = try Data(contentsOf: tokenFileURL, options: .mappedIfSafe)
+        guard access.keychainFallbackAllowed else {
+            throw ProviderFetchError.credentialExpired(
+                "The granted Antigravity folder no longer holds a CLI sign-in. Sign in with agy in that folder again, then refresh Limit Counter."
+            )
+        }
+
+        #if os(macOS)
+        switch await ClaudeCodeSecurityToolReader.read(
+            service: AntigravityCLISignIn.keychainService,
+            account: AntigravityCLISignIn.keychainAccount
+        ) {
+        case .payload(let payload):
+            guard let data = AntigravityCLISignIn.sessionData(fromKeychainPayload: payload) else {
+                throw ProviderFetchError.parsingError("The Antigravity CLI sign-in in the Keychain has an unexpected format.")
+            }
+            return data
+        case .itemNotFound:
+            throw ProviderFetchError.credentialExpired(
+                "No Antigravity CLI sign-in was found in the folder or the Keychain. Sign in with agy again, then refresh Limit Counter."
+            )
+        case .failed(let detail):
+            throw ProviderFetchError.parsingError("Could not read the Antigravity CLI sign-in from the Keychain: \(detail)")
+        }
+        #else
+        throw ProviderFetchError.notConfigured
+        #endif
+    }
+
+    private func fetchObservation(access: AntigravitySessionAccess) async throws -> AntigravityUsageObservation {
+        let tokenData = try await signInData(for: access)
         let oauthSession: AntigravityOAuthSession
         do {
             oauthSession = try AntigravityOAuthSessionParser.parse(tokenData)
@@ -538,9 +571,14 @@ private struct AntigravityCodeAssistMetadata: Decodable {
 
 #if os(macOS)
 private struct AntigravitySessionAccess {
-    static let tokenFileName = "antigravity-oauth-token"
+    static let tokenFileName = AntigravityCLISignIn.tokenFileName
 
+    /// The folder's token file. It may be missing: the default profile keeps
+    /// its sign-in in the Keychain, and the fetch reports a vanished file
+    /// instead of quietly keeping the last snapshot.
     let tokenFileURL: URL
+    /// Whether this is the default CLI folder, whose sign-in is in the Keychain.
+    let keychainFallbackAllowed: Bool
     let stop: () -> Void
 
     static func resolve(credentials: ProviderCredential?) -> AntigravitySessionAccess? {
@@ -559,12 +597,15 @@ private struct AntigravitySessionAccess {
         let didStart = selectedURL.startAccessingSecurityScopedResource()
         let rootURL = normalizedRoot(from: selectedURL)
         let tokenFileURL = rootURL.appendingPathComponent(tokenFileName)
-        guard FileManager.default.fileExists(atPath: tokenFileURL.path) else {
-            if didStart { selectedURL.stopAccessingSecurityScopedResource() }
-            return nil
-        }
+        let keychainFallbackAllowed = AntigravityCLISignIn.isDefaultCLIFolder(
+            rootURL,
+            homeDirectory: ClaudeConfigDirKeychain.realHomeDirectory()
+        )
 
-        return AntigravitySessionAccess(tokenFileURL: tokenFileURL) {
+        return AntigravitySessionAccess(
+            tokenFileURL: tokenFileURL,
+            keychainFallbackAllowed: keychainFallbackAllowed
+        ) {
             if didStart { selectedURL.stopAccessingSecurityScopedResource() }
         }
     }
@@ -589,6 +630,7 @@ private struct AntigravitySessionAccess {
 private struct AntigravitySessionAccess {
     static func resolve(credentials: ProviderCredential?) -> AntigravitySessionAccess? { nil }
     let tokenFileURL = URL(fileURLWithPath: "/dev/null")
+    let keychainFallbackAllowed = false
     let stop: () -> Void = {}
 }
 #endif
