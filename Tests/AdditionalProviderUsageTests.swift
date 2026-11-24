@@ -1168,7 +1168,7 @@ private func testMistralWebParserReadsVibeAndStudioFromFlightPayload() throws {
     <!DOCTYPE html>
     <html><body><div id="root"></div>
     <script>self.__next_f.push([1,"7:[\"$\",\"h4\",null,{\"children\":\"Included API usage\"}]\n8:[\"$\",\"span\",null,{\"children\":\"€3.10\"}]\n9:[\"$\",\"span\",null,{\"children\":\"€25.5\"}]"])</script>
-    <script>self.__next_f.push([1,"11:[\"$\",\"h4\",null,{\"children\":\"Included Vibe & Studio usage\"}]\n12:[\"$\",\"span\",null,{\"children\":\"€41.27\"}]\n13:[\"$\",\"span\",null,{\"children\":\"€255\"}]\n14:[\"$\",\"p\",null,{\"children\":\"Resets in 6 days\"}]"])</script>
+    <script>self.__next_f.push([1,"11:[\"$\",\"h4\",null,{\"children\":\"Included Vibe \u0026 Studio usage\"}]\n12:[\"$\",\"span\",null,{\"children\":\"€41.27\"}]\n13:[\"$\",\"span\",null,{\"children\":\"€255\"}]\n14:[\"$\",\"p\",null,{\"children\":\"Resets in 6 days\"}]"])</script>
     </body></html>
     """#
     let result = try MistralWebSubscriptionClient.parse(html: html, now: now)
