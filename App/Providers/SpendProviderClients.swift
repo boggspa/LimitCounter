@@ -1373,12 +1373,22 @@ public struct MistralWebSubscriptionClient: Sendable {
     /// has not started yet. Deliberately not plain "pay-as-you-go": that phrase
     /// shows up in tooltip copy inside the meter blocks themselves.
     private static let sectionStopLabels = [
-        "api usage",
-        "vibe code usage",
+        "api usage"
+    ] + vibeMeterLabels.map { $0.lowercased() } + [
         "pay-as-you-go & spending limit",
         "estimated price",
         "estimated total",
         "current plan"
+    ]
+
+    /// Headings of the Vibe meter, newest first. Mistral renamed "Included
+    /// Vibe Code usage" to "Vibe & Studio" in November 2026; the old heading
+    /// stays so a page still serving it keeps parsing.
+    static let vibeMeterLabels = [
+        "Vibe & Studio usage",
+        "Vibe & Studio",
+        "Vibe and Studio",
+        "Vibe Code usage"
     ]
 
     /// Normalized meter blocks are ~200 characters; the cap bounds the scan
@@ -1419,8 +1429,8 @@ public struct MistralWebSubscriptionClient: Sendable {
 
         let apiReading = meterReading(labeled: "API usage", in: renderedText, now: now)
             ?? meterReading(labeled: "API usage", in: payloadText, now: now)
-        let vibeReading = meterReading(labeled: "Vibe Code usage", in: renderedText, now: now)
-            ?? meterReading(labeled: "Vibe Code usage", in: payloadText, now: now)
+        let vibeReading = vibeMeterReading(in: renderedText, now: now)
+            ?? vibeMeterReading(in: payloadText, now: now)
 
         guard apiReading != nil || vibeReading != nil else { return nil }
 
@@ -1438,7 +1448,25 @@ public struct MistralWebSubscriptionClient: Sendable {
     /// Returns the first occurrence of `label` that is followed by at least one
     /// currency amount before the next section landmark. Iterating occurrences
     /// keeps duplicated strings in navigation or embedded payloads harmless.
-    static func meterReading(labeled label: String, in text: String, now: Date) -> MeterReading? {
+    /// The Vibe meter under whichever heading the page uses. Every Vibe
+    /// heading is exempt from ending the block, so a description that repeats
+    /// the meter's name ("allowance for Vibe & Studio") cannot clip its amounts.
+    static func vibeMeterReading(in text: String, now: Date) -> MeterReading? {
+        let ownLabels = Set(vibeMeterLabels.map { $0.lowercased() })
+        for label in vibeMeterLabels {
+            if let reading = meterReading(labeled: label, in: text, now: now, ignoringStops: ownLabels) {
+                return reading
+            }
+        }
+        return nil
+    }
+
+    static func meterReading(
+        labeled label: String,
+        in text: String,
+        now: Date,
+        ignoringStops ignoredStops: Set<String> = []
+    ) -> MeterReading? {
         guard !text.isEmpty else { return nil }
         let normalizedLabel = label.lowercased()
         var searchStart = text.startIndex
@@ -1446,7 +1474,7 @@ public struct MistralWebSubscriptionClient: Sendable {
               let labelRange = text.range(of: label, options: .caseInsensitive, range: searchStart..<text.endIndex) {
             let blockStart = labelRange.upperBound
             var blockEnd = text.index(blockStart, offsetBy: maximumBlockLength, limitedBy: text.endIndex) ?? text.endIndex
-            for stop in sectionStopLabels where stop != normalizedLabel {
+            for stop in sectionStopLabels where stop != normalizedLabel && !ignoredStops.contains(stop) {
                 if let stopRange = text.range(of: stop, options: .caseInsensitive, range: blockStart..<blockEnd) {
                     blockEnd = stopRange.lowerBound
                 }

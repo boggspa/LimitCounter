@@ -1125,6 +1125,59 @@ private func testMistralWebParserReturnsPartialResultWhenVibeMissing() throws {
     try expect(result.vibeSpent == nil, "vibe spent must stay nil on partial page")
 }
 
+private func testMistralWebParserReadsRenamedVibeAndStudioMeter() throws {
+    let now = date("2026-11-24T11:00:00Z")
+    let html = """
+    <body>
+    <p>CURRENT PLAN</p><h2>Pro <span>Active</span></h2>
+    <h3>INCLUDED MONTHLY ALLOWANCE</h3>
+    <h4>Included API usage</h4>
+    <p>Included monthly allowance for API usage.</p>
+    <div><span>€3.10</span><span>€25.5</span></div>
+    <p>Resets in 6 days</p>
+    <h4>Included <!-- -->Vibe &amp; Studio<!-- --> usage</h4>
+    <p>Included monthly allowance for Vibe &amp; Studio.</p>
+    <div><span>€</span><span>41.27</span> of <span>€</span><span>255</span></div>
+    <p>Resets in 6 days</p>
+    <h3>PAY-AS-YOU-GO &amp; SPENDING LIMIT</h3>
+    </body>
+    """
+    let result = try MistralWebSubscriptionClient.parse(html: html, now: now)
+        ?? { throw AdditionalProviderTestError.failure("Vibe & Studio page did not parse") }()
+    try expectClose(result.apiSpent ?? -1, 3.10, "api spent beside the renamed meter")
+    try expectClose(result.apiAllowance ?? -1, 25.5, "api allowance is not taken from the Vibe & Studio block")
+    try expectClose(result.vibeSpent ?? -1, 41.27, "vibe spent under the Vibe & Studio heading")
+    try expectClose(result.vibeAllowance ?? -1, 255, "vibe allowance under the Vibe & Studio heading")
+    try expectEqual(result.currency, "EUR", "currency on the renamed page")
+
+    let bare = """
+    <body>
+    <h4>Included API usage</h4><div>€3.10 €25.5</div>
+    <h4>Vibe &amp; Studio</h4><div>€41.27 €255</div><p>Resets in 6 days</p>
+    </body>
+    """
+    let bareResult = try MistralWebSubscriptionClient.parse(html: bare, now: now)
+        ?? { throw AdditionalProviderTestError.failure("Bare Vibe & Studio heading did not parse") }()
+    try expectClose(bareResult.vibeSpent ?? -1, 41.27, "vibe spent under a heading without 'usage'")
+    try expectClose(bareResult.apiAllowance ?? -1, 25.5, "api block stops at the bare Vibe & Studio heading")
+}
+
+private func testMistralWebParserReadsVibeAndStudioFromFlightPayload() throws {
+    let now = date("2026-11-24T11:00:00Z")
+    let html = #"""
+    <!DOCTYPE html>
+    <html><body><div id="root"></div>
+    <script>self.__next_f.push([1,"7:[\"$\",\"h4\",null,{\"children\":\"Included API usage\"}]\n8:[\"$\",\"span\",null,{\"children\":\"€3.10\"}]\n9:[\"$\",\"span\",null,{\"children\":\"€25.5\"}]"])</script>
+    <script>self.__next_f.push([1,"11:[\"$\",\"h4\",null,{\"children\":\"Included Vibe & Studio usage\"}]\n12:[\"$\",\"span\",null,{\"children\":\"€41.27\"}]\n13:[\"$\",\"span\",null,{\"children\":\"€255\"}]\n14:[\"$\",\"p\",null,{\"children\":\"Resets in 6 days\"}]"])</script>
+    </body></html>
+    """#
+    let result = try MistralWebSubscriptionClient.parse(html: html, now: now)
+        ?? { throw AdditionalProviderTestError.failure("Vibe & Studio flight payload did not parse") }()
+    try expectClose(result.apiSpent ?? -1, 3.10, "api spent from the renamed flight payload")
+    try expectClose(result.vibeSpent ?? -1, 41.27, "vibe spent from an escaped Vibe \\u0026 Studio heading")
+    try expectClose(result.vibeAllowance ?? -1, 255, "vibe allowance from the renamed flight payload")
+}
+
 private func testMistralAssemblyKeepsVibeAnchorWhenWebParseIsPartial() throws {
     let suiteName = "limit-counter-mistral-assembly-tests-\(UUID().uuidString)"
     let defaults = try UserDefaults(suiteName: suiteName)
@@ -4298,6 +4351,8 @@ private enum AdditionalProviderUsageTestRunner {
         try testMistralWebParserReadsFlightPayloadOnlyPage()
         try testMistralWebParserRejectsSignedOutPage()
         try testMistralWebParserReturnsPartialResultWhenVibeMissing()
+        try testMistralWebParserReadsRenamedVibeAndStudioMeter()
+        try testMistralWebParserReadsVibeAndStudioFromFlightPayload()
         try testMistralAssemblyKeepsVibeAnchorWhenWebParseIsPartial()
         try testMistralAssemblyPrefersFullWebResultOverAnchor()
         try testMistralAssemblyKeepsAdminCombinedTotalWithoutWeb()
