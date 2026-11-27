@@ -1,0 +1,91 @@
+# Architecture — Limit Counter
+
+SwiftUI quota tracker for LLM providers (Claude, Codex, Cursor, Devin, Kimi,
+Qwen, MiniMax, Mistral, Gemini, Grok, OpenRouter, Ollama, and more), with a
+macOS menu-bar app, an iOS viewer, and a WidgetKit extension. This document is
+the map for humans and agents: what each module owns, which directions
+dependencies may point, the conventions to follow, and the measured entropy
+backlog that the refactoring program works down.
+
+## Module map and dependency rules
+
+```
+App/                  macOS/iOS app target sources (not shared with the widget)
+  Providers/          one provider adapter per file + shared client plumbing
+  Views/              SwiftUI screens (Dashboard, Settings, ProviderDetail, …)
+  Keychain/           KeychainService — credential storage
+  AppStateStore.swift, MenuBarController.swift, SyncCoordinator.swift, CloudKitSync.swift
+Shared/               compiled into BOTH the app and the widget target
+  Models/             QuotaModels, QuotaResetDetector, ModelUsageAnalytics, …
+  Storage/            QuotaSnapshotStore (App Group UserDefaults), ledgers, caches
+  Views/              QuotaCardView, GlassChrome, LLMActivityHeatmapView (shared UI)
+  Notifications/      alert payload content
+Widget/               AIUsageWidgetExtension target — reads App Group storage only
+CodexUsageKit/        standalone SwiftPM package (Codex auth/telemetry reading),
+                      consumed by the app target; depends on nothing in App/Shared
+Tests/                one file per suite; compiled directly with swiftc (no xcodebuild test)
+scripts/              test runner + agent tooling (see docs/agent-doctrine/AGENT_WORKFLOW.md)
+docs/                 architecture + agent doctrine
+```
+
+Dependency rules (enforced by target membership, keep them that way):
+
+1. `Widget` → `Shared` only. Never import App code from the widget.
+2. `App` → `Shared` + `CodexUsageKit`. `Shared` never imports `App`.
+3. `CodexUsageKit` is self-contained (its own `Package.swift`, own tests).
+4. `Tests/` suites compile selected files directly via `swiftc`; the source
+   list per suite lives in `scripts/test_suites.sh`, not in the pbxproj.
+
+## Data flow
+
+`App/Providers/*` fetch provider usage (local files, CLIs, web sessions, APIs)
+→ `SyncCoordinator` normalizes results into `QuotaSnapshot` →
+`QuotaSnapshotStore` writes sanitized snapshots to App Group `UserDefaults`
+→ app views (`Shared/Views`, `App/Views`) and the widget render them →
+`CloudKitSync` publishes snapshots to the user's private iCloud database for
+the iOS viewer (write-only; see README "iCloud sync").
+
+## Conventions
+
+- One provider adapter per file under `App/Providers/`; shared plumbing
+  (credentials, parsing helpers, fetch errors) in clearly named support files
+  — not in a god file. Split files at `// MARK: - <Section>` boundaries.
+- Models and stores in `Shared/` are platform-neutral; wrap platform APIs
+  behind `#if os(macOS)` / `#if os(iOS)` inside the same file (see
+  `App/LocalNotificationPublisher.swift`).
+- Errors are non-fatal: log with a `[Tag]` prefix and return nil/empty; a
+  failing provider must never break another provider's fetch.
+- Tests: one `Tests/<Topic>Tests.swift` per suite, registered in
+  `scripts/test_suites.sh`, run via `scripts/run_tests.sh <suite|all>`.
+- Shell: bash 3.2-compatible (macOS `/bin/bash`), `set -euo pipefail`,
+  repo root resolved with `git rev-parse --show-toplevel`.
+
+## Parallel-agent workflow
+
+WIP claims, resource gates and git hooks are documented in
+[docs/agent-doctrine/AGENT_WORKFLOW.md](agent-doctrine/AGENT_WORKFLOW.md)
+(contract: [WORK_CLAIM_LIFECYCLE.md](agent-doctrine/WORK_CLAIM_LIFECYCLE.md)).
+In short: claim your paths for ≤20 min, run heavy jobs through
+`scripts/agent/gate.sh`, commit explicit paths through a private index, and
+let the hooks check claims and release them.
+
+## Entropy backlog (measured 2026-11-27, main @ 7e0f1b4)
+
+Work down this list top-first; each item is independently verifiable with
+`xcodebuild -scheme LLMUsageCounter build` plus `scripts/run_tests.sh all`.
+
+| # | Hotspot | Size | Problem | Plan |
+|---|---------|------|---------|------|
+| 1 | `App/Providers/ProviderClient.swift` | was 15,804 lines, 154 top-level decls, ~650 KB | God file: 19 providers' clients, credential import, file pickers, mock client in one file | DONE: split into `App/Providers/ProviderClient/` (22 files) via `scripts/refactor/split_swift_file.rb`; 13 cross-section `private` decls promoted to internal; app + widget builds green, all suites pass |
+| 2 | `App/Providers/SpendProviderClients.swift` | 7,434 lines | Mistral + Meta/Cerebras + Qwen/MiMo + Muse web/CLI clients in one file | Same split at its MARK boundaries |
+| 3 | Duplicated parsing helpers | — | `clampedPercent`, `isoString` and date/percent parsing exist in both provider god files; `ISO8601Timestamp` only in one | Extract one `App/Providers/ProviderParsing.swift` (internal) and delete the copies |
+| 4 | `Shared/Models/QuotaModels.swift` | 3,152 lines | All quota models in one file | Split per model into `Shared/Models/Quota*.swift` files |
+| 5 | `App/Views/SettingsView.swift` / `DashboardView.swift` | 2,359 / 2,342 lines | View + logic mixed | Extract view models/presenters next to the views (cf. `Views/ProviderSetup/`) |
+| 6 | `Widget/QuotaTimelineProvider.swift` | 2,110 lines | Timeline provider + rendering in one file | Split provider/timeline model/rendering |
+| 7 | Test scripts | was 29 near-duplicate `run_*_tests.sh` | Divergent flags, outputs, source lists | DONE: consolidated into `scripts/test_suites.sh` + `scripts/run_tests.sh`; legacy names are shims |
+| 8 | No lint config | — | no `.swiftlint.yml` / `.editorconfig` | Add SwiftLint config matching the conventions above (opt-in, warn-only) |
+| 9 | Agent-collaboration infra | — | no claims/gates/hooks | DONE: `scripts/agent/claim.sh`, `scripts/agent/gate.sh`, `hooks/`, `docs/agent-doctrine/AGENT_WORKFLOW.md` |
+
+Rule of thumb for new work: add a file in the right module, register its test
+suite, claim your paths, gate your builds. Do not grow any file past ~800
+lines without a split plan in this table.

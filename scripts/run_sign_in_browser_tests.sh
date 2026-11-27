@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-set -euo pipefail
-
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUTPUT="${TMPDIR:-/tmp}/sign-in-browser-tests"
-
-cd "$ROOT_DIR"
-
-xcrun --sdk macosx swiftc -enable-testing \
-  App/Views/SignInBrowser.swift \
-  Tests/SignInBrowserTests.swift \
-  -o "$OUTPUT" \
-  -framework AppKit \
-  -framework WebKit
-
-"$OUTPUT"
+# Thin shim kept for muscle memory and existing references. The suite is
+# declared in scripts/test_suites.sh and run by scripts/run_tests.sh.
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/run_tests.sh" "sign_in_browser"

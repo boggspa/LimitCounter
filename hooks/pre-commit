@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# pre-commit — fast, CPU-light checks only. Never build or test here; heavy
+# jobs belong behind scripts/agent/gate.sh so parallel agents do not collide.
+#
+# 1. bash -n on staged shell scripts and hooks.
+# 2. Refuse to commit paths covered by a live manual claim owned by another
+#    agent (see docs/agent-doctrine/WORK_CLAIM_LIFECYCLE.md). Runtime and
+#    contribution projections are reserved and never inspected for blocking.
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+
+fail=0
+while IFS= read -r -d '' f; do
+  case "$f" in
+    *.sh|hooks/*)
+      if ! bash -n "$ROOT/$f" 2>/dev/null; then
+        echo "pre-commit: shell syntax error in $f" >&2
+        fail=1
+      fi
+      ;;
+  esac
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+[ "$fail" -eq 0 ] || exit 1
+
+# shellcheck source=scripts/agent/claim.sh
+source "$ROOT/scripts/agent/claim.sh"
+
+paths=()
+while IFS= read -r -d '' f; do
+  paths+=("$f")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if [ "${#paths[@]}" -gt 0 ]; then
+  claim_check_paths "${paths[@]}" || {
+    echo "pre-commit: coordinate with the claiming agent (claim.sh list) before committing these paths." >&2
+    exit 1
+  }
+fi

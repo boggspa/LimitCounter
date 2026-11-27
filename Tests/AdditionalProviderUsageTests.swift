@@ -4596,10 +4596,16 @@ private func testQuotaSignalMessagesCarryNoAccountIdentifier() throws {
     let repoRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
         .deletingLastPathComponent()
-    let sources = [
-        "App/Providers/GeminiProviderClient.swift",
-        "App/Providers/ProviderClient.swift"
-    ]
+    var sources = ["App/Providers/GeminiProviderClient.swift"]
+    // ProviderClient.swift was split into App/Providers/ProviderClient/<Section>.swift;
+    // scan every file in that directory so the split cannot drop one from the scan.
+    let providerClientDir = repoRoot.appendingPathComponent("App/Providers/ProviderClient")
+    if let names = try? FileManager.default.contentsOfDirectory(atPath: providerClientDir.path) {
+        sources += names
+            .filter { $0.hasSuffix(".swift") }
+            .sorted()
+            .map { "App/Providers/ProviderClient/\($0)" }
+    }
     let forbidden = ["\\(email)", "\\(cachedEmail)", "\\(activeEmail)", "\\(userEmail)", "\\(accountEmail)"]
 
     for relative in sources {

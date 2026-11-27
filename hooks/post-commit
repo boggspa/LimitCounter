@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# post-commit — release this agent's manual claims whose claimed paths are now
+# fully committed (clean in git status), per the work-claim lifecycle: remove
+# your manual claim after its scoped commit. Claims with paths still dirty are
+# left in place. Reserved runtime/contribution projections are never touched.
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+
+# shellcheck source=scripts/agent/claim.sh
+source "$ROOT/scripts/agent/claim.sh"
+
+me="$(agent_id)"
+while IFS= read -r m; do
+  marker_is_reserved "$m" && continue
+  [ "$(marker_field "$m" '.agent // empty')" = "$me" ] || continue
+  [ "$(marker_field "$m" '.auto_release // false')" = "true" ] || continue
+  dirty=0
+  while IFS= read -r p; do
+    [ -z "$p" ] && continue
+    if [ -n "$(git status --porcelain -- "$p")" ]; then dirty=1; break; fi
+  done < <(jq -r '.paths[]?' "$m" 2>/dev/null)
+  if [ "$dirty" -eq 0 ]; then
+    rm "$m"
+    echo "post-commit: released claim $(basename "$m") — claimed paths are committed"
+  fi
+done < <(marker_files)

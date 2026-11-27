@@ -127,6 +127,11 @@ The app reads the local SQLite log store and local text logs only. OpenAI’s OT
 
 ## Architecture
 
+The full module map, dependency rules, coding conventions and the measured
+refactoring backlog live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md);
+parallel-agent work claims, resource gates and hooks are in
+[docs/agent-doctrine/AGENT_WORKFLOW.md](docs/agent-doctrine/AGENT_WORKFLOW.md).
+
 1. On macOS, `ProviderClient` fetches provider-specific usage data from local sources the user controls.
 2. `SyncCoordinator` normalizes results into `QuotaSnapshot`.
 3. `QuotaSnapshotStore` writes sanitized snapshots to App Group `UserDefaults` for the local app and widget.
