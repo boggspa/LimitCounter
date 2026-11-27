@@ -163,6 +163,30 @@ promotions.each do |ci, li, mod, _name|
   chunks[ci][:lines][li] = chunks[ci][:lines][li].sub(/^#{Regexp.escape(mod)}\s*/, '')
 end
 
+# Fixpoint: promoting a decl to internal exposes any private type its body or
+# signature touches (e.g. a private result type). Promote those too, repeat.
+loop do
+  promoted_chunks = promotions.map(&:first).uniq
+  extra = []
+  declared.each do |name, sites|
+    next if promotions.any? { |p| p[3] == name }
+    sites.each do |ci, li, mod|
+      next if promoted_chunks.include?(ci) == false
+      # referenced inside a chunk that already has a promotion?
+      next unless promoted_chunks.include?(ci)
+      if chunks[ci][:lines].each_with_index.any? { |l, i| i != li && l =~ /\b#{Regexp.escape(name)}\b/ }
+        extra << [ci, li, mod, name]
+      end
+    end
+  end
+  break if extra.empty?
+  extra.each do |ci, li, mod, name|
+    chunks[ci][:lines][li] = chunks[ci][:lines][li].sub(/^#{Regexp.escape(mod)}\s*/, '')
+    promotions << [ci, li, mod, name]
+    puts "  promoted to internal (transitive): #{name}"
+  end
+end
+
 # ── 5. Report / write ────────────────────────────────────────────────────────
 puts "splitting #{rel} (#{lines.length} lines) into #{chunks.length} files under #{outdir.sub(REPO_ROOT + '/', '')}/"
 chunks.each do |c|

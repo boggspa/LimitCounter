@@ -86,6 +86,15 @@ Work down this list top-first; each item is independently verifiable with
 | 8 | No lint config | — | no `.swiftlint.yml` / `.editorconfig` | DONE: `.swiftlint.yml` added, warn-only (length/complexity/force-cast thresholds matching the conventions above); not wired into any build step |
 | 9 | Agent-collaboration infra | — | no claims/gates/hooks | DONE: `scripts/agent/claim.sh`, `scripts/agent/gate.sh`, `hooks/`, `docs/agent-doctrine/AGENT_WORKFLOW.md` |
 
+Additional god files already split with `scripts/refactor/split_swift_file.rb`
+(all verified: both targets build green + affected suites pass):
+`Shared/Views/QuotaCardView.swift` → `Shared/Views/QuotaCardView/` (8 files),
+`App/Providers/GeminiProviderClient.swift` → `App/Providers/GeminiProviderClient/`
+(4 files), `App/Views/CursorSessionImportView.swift` → `App/Views/CursorSessionImportView/`
+(9 files), `Shared/Models/QuotaResetDetector.swift` → `Shared/Models/QuotaResetDetector/`
+(3 files). The script now also handles transitive exposure (a promoted decl
+whose signature/body uses a private type promotes that type too).
+
 Rule of thumb for new work: add a file in the right module, register its test
 suite, claim your paths, gate your builds. Do not grow any file past ~800
 lines without a split plan in this table.
