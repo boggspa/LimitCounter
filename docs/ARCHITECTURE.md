@@ -77,8 +77,8 @@ Work down this list top-first; each item is independently verifiable with
 | # | Hotspot | Size | Problem | Plan |
 |---|---------|------|---------|------|
 | 1 | `App/Providers/ProviderClient.swift` | was 15,804 lines, 154 top-level decls, ~650 KB | God file: 19 providers' clients, credential import, file pickers, mock client in one file | DONE: split into `App/Providers/ProviderClient/` (22 files) via `scripts/refactor/split_swift_file.rb`; 13 cross-section `private` decls promoted to internal; app + widget builds green, all suites pass |
-| 2 | `App/Providers/SpendProviderClients.swift` | 7,434 lines | Mistral + Meta/Cerebras + Qwen/MiMo + Muse web/CLI clients in one file | Same split at its MARK boundaries |
-| 3 | Duplicated parsing helpers | — | `clampedPercent`, `isoString` and date/percent parsing exist in both provider god files; `ISO8601Timestamp` only in one | Extract one `App/Providers/ProviderParsing.swift` (internal) and delete the copies |
+| 2 | `App/Providers/SpendProviderClients.swift` | was 7,434 lines | Mistral + Meta/Cerebras + Qwen/MiMo + Muse web/CLI clients in one file | DONE: split into `App/Providers/SpendProviderClients/` (8 files incl. a synthesized `…Support.swift` for pre-MARK content); 12 private decls + the `String.nilIfEmpty` extension promoted; Antigravity's duplicate `nilIfEmpty` deleted; both targets build green |
+| 3 | Duplicated parsing helpers | — | `clampedPercent`, `isoString`, `boundedFileData`, date/percent parsing still duplicated across `ProviderClient/` and `SpendProviderClients/` files (`nilIfEmpty` already deduped) | Extract one `App/Providers/ProviderSupport.swift` (internal) and delete the copies |
 | 4 | `Shared/Models/QuotaModels.swift` | 3,152 lines | All quota models in one file | Split per model into `Shared/Models/Quota*.swift` files |
 | 5 | `App/Views/SettingsView.swift` / `DashboardView.swift` | 2,359 / 2,342 lines | View + logic mixed | Extract view models/presenters next to the views (cf. `Views/ProviderSetup/`) |
 | 6 | `Widget/QuotaTimelineProvider.swift` | 2,110 lines | Timeline provider + rendering in one file | Split provider/timeline model/rendering |

@@ -634,9 +634,5 @@ private struct AntigravitySessionAccess {
     let stop: () -> Void = {}
 }
 #endif
-
-private extension String {
-    nonisolated var nilIfEmpty: String? {
-        isEmpty ? nil : self
-    }
-}
+// `String.nilIfEmpty` lives module-wide in
+// App/Providers/SpendProviderClients/SpendProviderClientsSupport.swift

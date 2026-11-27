@@ -41,15 +41,29 @@ mark_re = /^\/\/ MARK: - (.+)$/
 marks = lines.each_index.select { |i| lines[i] =~ mark_re }
 abort "no '// MARK: -' sections found in #{rel}" if marks.empty?
 
+# The leading run of imports/comments/blank lines is prepended to every output
+# file. Anything else before the first MARK is real content: it becomes a
+# `<Base>Support.swift` chunk so files with declarations above their first MARK
+# split too.
 header = lines[0...marks.first]
+imports = []
+preamble = []
 header.each do |l|
-  next if l =~ /^\s*(import\s|#if|#endif|#else|\/\/|$)/
-  abort "header before the first MARK contains more than imports/comments:\n  #{l}"
+  if preamble.empty? && l =~ /^\s*(import\s|#if|#endif|#else|\/\/|$)/
+    imports << l
+  else
+    preamble << l
+  end
 end
 
-chunks = marks.each_with_index.map do |mi, k|
+chunks = []
+if preamble.any? { |l| l =~ /\S/ && l !~ /^\s*(\/\/|$)/ }
+  chunks << { title: 'Support', file: "#{base}Support.swift",
+               lines: ['// MARK: - Support'] + preamble }
+end
+marks.each_with_index do |mi, k|
   mend = (marks[k + 1] || lines.length) - 1
-  { title: lines[mi][mark_re, 1], lines: lines[mi..mend] }
+  chunks << { title: lines[mi][mark_re, 1], lines: lines[mi..mend] }
 end
 
 # ── 2. Refuse unbalanced #if sections ────────────────────────────────────────
@@ -67,6 +81,7 @@ end
 
 used = {}
 chunks.each do |c|
+  next if c[:file] # preamble chunk already named
   name = section_file_name(c[:title])
   if used[name]
     used[name] += 1
@@ -93,8 +108,10 @@ end
 
 promotions = []
 declared.each do |name, sites|
-  next if sites.length > 1 # already impossible in one valid file, but be safe
-  ci, li, mod = sites.first
+  # several sites in ONE chunk = overloads, promote all; sites across different
+  # chunks would be ambiguous, skip
+  next if sites.map(&:first).uniq.length > 1
+  ci = sites.first[0]
   referenced_elsewhere = chunks.each_with_index.any? do |other, oi|
     next false if oi == ci
     other[:lines].any? { |l| l =~ /\b#{Regexp.escape(name)}\b/ }
@@ -110,14 +127,41 @@ declared.each do |name, sites|
       end
     end
   end
-  promotions << [ci, li, mod, name]
+  sites.each { |ci2, li, mod| promotions << [ci2, li, mod, name] }
+end
+
+# `private extension` members are file-scoped too; when a member is referenced
+# by another section, promote the whole extension (extension promotion cannot
+# collide — extensions declare no names).
+ext_re = /^(private|fileprivate)\s+extension\s+[A-Za-z_]\w*/
+member_re = /^\s+(?:@\w+\s+)*(?:private\s+|fileprivate\s+|public\s+|internal\s+)?(?:var|let|func)\s+([A-Za-z_]\w*)/
+chunks.each_with_index do |c, ci|
+  cl = c[:lines]
+  cl.each_with_index do |l, li|
+    next unless (m = l.match(ext_re))
+    members = []
+    depth = 0
+    started = false
+    (li...cl.length).each do |j|
+      depth += cl[j].scan('{').count - cl[j].scan('}').count
+      started = true if cl[j].include?('{')
+      break if started && depth <= 0
+      if started && j > li && (mm = cl[j].match(member_re))
+        members << mm[1]
+      end
+    end
+    next if members.empty?
+    referenced = chunks.each_with_index.any? do |other, oi|
+      next false if oi == ci
+      other[:lines].any? { |l2| members.any? { |mem| l2 =~ /\b#{Regexp.escape(mem)}\b/ } }
+    end
+    promotions << [ci, li, m[1], "extension members: #{members.uniq.join(', ')}"] if referenced
+  end
 end
 
 promotions.each do |ci, li, mod, _name|
   chunks[ci][:lines][li] = chunks[ci][:lines][li].sub(/^#{Regexp.escape(mod)}\s*/, '')
 end
-# `private extension` members stay file-scoped; if the build later reports one
-# referenced across files, move that member into a shared support file instead.
 
 # ── 5. Report / write ────────────────────────────────────────────────────────
 puts "splitting #{rel} (#{lines.length} lines) into #{chunks.length} files under #{outdir.sub(REPO_ROOT + '/', '')}/"
@@ -133,7 +177,7 @@ end
 
 FileUtils.mkdir_p(outdir)
 chunks.each do |c|
-  File.write(File.join(outdir, c[:file]), (header + c[:lines]).join("\n") + "\n")
+  File.write(File.join(outdir, c[:file]), (imports + c[:lines]).join("\n") + "\n")
 end
 
 # ── 6. Update the Xcode project ──────────────────────────────────────────────

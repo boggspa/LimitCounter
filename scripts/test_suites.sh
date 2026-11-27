@@ -33,7 +33,7 @@ TS_MODEL_USAGE=(
 
 suite__additional_provider() {
   FLAGS=(-enable-testing)
-  SOURCES=("${TS_CORE[@]}" App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients.swift Tests/AdditionalProviderUsageTests.swift)
+  SOURCES=("${TS_CORE[@]}" App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients/*.swift Tests/AdditionalProviderUsageTests.swift)
   FRAMEWORKS=("${TS_WEB_FW[@]}")
   LIBS=("${TS_SQLITE[@]}")
 }
@@ -113,7 +113,7 @@ suite__meter_order() {
 
 suite__minimax() {
   FLAGS=(-enable-testing)
-  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient.swift App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients.swift App/Providers/ProviderSetupPolicy.swift App/Providers/MiniMaxProviderClient.swift Tests/MiniMaxUsageTests.swift)
+  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient.swift App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients/*.swift App/Providers/ProviderSetupPolicy.swift App/Providers/MiniMaxProviderClient.swift Tests/MiniMaxUsageTests.swift)
   FRAMEWORKS=("${TS_WEB_FW[@]}")
   LIBS=("${TS_SQLITE[@]}")
 }
@@ -152,7 +152,7 @@ suite__provider_account() {
     App/Providers/ProviderClient/*.swift
     App/Providers/GeminiProviderClient.swift
     App/Providers/AntigravityProviderClient.swift
-    App/Providers/SpendProviderClients.swift
+    App/Providers/SpendProviderClients/*.swift
     App/Providers/ProviderSetupPolicy.swift
     Tests/ProviderAccountTests.swift
   )
@@ -171,7 +171,7 @@ suite__provider_hub_usage() {
 
 suite__provider_setup() {
   FLAGS=(-enable-testing)
-  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient.swift App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients.swift App/Providers/ProviderSetupPolicy.swift Tests/ProviderSetupPolicyTests.swift)
+  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient.swift App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients/*.swift App/Providers/ProviderSetupPolicy.swift Tests/ProviderSetupPolicyTests.swift)
   FRAMEWORKS=("${TS_WEB_FW[@]}")
   LIBS=("${TS_SQLITE[@]}")
 }
