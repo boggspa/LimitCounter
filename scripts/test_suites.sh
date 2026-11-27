@@ -223,7 +223,7 @@ suite__widget_account_parity() {
     Shared/Views/GlassChrome.swift
     Shared/Views/QuotaCardView.swift
     Shared/Views/LLMActivityHeatmapView.swift
-    Widget/QuotaTimelineProvider.swift
+    Widget/QuotaTimelineProvider/*.swift
     Tests/WidgetAccountParityTests.swift
   )
 }
