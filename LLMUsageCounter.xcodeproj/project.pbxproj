@@ -7,45 +7,62 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		04E7A8A1B5EED8F8770D2228 /* ProviderAccounts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96D687EA1C285822B7235125 /* ProviderAccounts.swift */; };
 		04FCD514BBD11BBCAF6DFBA5 /* TokenPlanWebMeteringQwenModelStudioXiaomiMimo.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9AA1EB65E9698EFC16C5E94 /* TokenPlanWebMeteringQwenModelStudioXiaomiMimo.swift */; };
 		0A4B07579F4B14C5938454F3 /* MockClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1D3DA637E2F96C7A0EBE2 /* MockClient.swift */; };
 		0E4EB4675CC62CEAB0F3B621 /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52ECCBB7247196B57F543B01 /* MenuBarController.swift */; };
+		11AA83C8AF8671B86C32D132 /* ProviderAccounts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96D687EA1C285822B7235125 /* ProviderAccounts.swift */; };
 		157AB1CE59BEC51F76EF0096 /* SignInBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 595B9804F36C4594EE1BC232 /* SignInBrowser.swift */; };
+		18DF964C08936D7D1DAB8CB5 /* QuotaWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6DF3FF75F6930B45DD47719 /* QuotaWindow.swift */; };
 		1D5C005A28DB2EBA4590237A /* ISO8601Timestamps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E47AA70213995737EA4A101 /* ISO8601Timestamps.swift */; };
 		1F9EEC85B141691DB92F7A79 /* QuotaSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D10CF569EFBA0D390329619 /* QuotaSnapshotStore.swift */; };
 		216D8AB6E134F76894E0E773 /* ModelUsageAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 917535DA819A97528F602CF4 /* ModelUsageAnalytics.swift */; };
 		2517CEDBA69F10AF6AD403E7 /* APIUsageReportingConsoleOrganisationCostReports.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38D51A4DFB9E070E656F1220 /* APIUsageReportingConsoleOrganisationCostReports.swift */; };
 		25227AAAD370B53544107D04 /* ProviderDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F7AA1ACA8CFD5FBF70D259 /* ProviderDetailView.swift */; };
+		26D9CC94E254ADB6D4768CC8 /* Snapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE97432F697E1517857AA6B5 /* Snapshot.swift */; };
 		2A58309439B41F868EC31BAF /* GenericWebBillingClientMetaCerebras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F5B1DF915E921BF8697FD1A /* GenericWebBillingClientMetaCerebras.swift */; };
+		2B5886F60A14F19ABE9E1662 /* BankedResetCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFAC9B5AEDBC6BF9F1B99ED3 /* BankedResetCredits.swift */; };
+		2DAFC4984081A21F2C2C006F /* DateHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91BD978B353708E57E13E34 /* DateHelpers.swift */; };
 		2E053D1C22F3574E608E3E39 /* HeatmapEventPreservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161D9DE18328B9AA4263882D /* HeatmapEventPreservation.swift */; };
 		2F295D61BD7917AC646050CB /* ProviderSetupPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 426990F3B946E045978B05CF /* ProviderSetupPolicy.swift */; };
 		2F4FE38FCA32C57462FECAC8 /* ModelRateCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D22E20E4DCE402F868C1A4BD /* ModelRateCatalog.swift */; };
 		35C9EA7C7BB8D2CE2FC27BE1 /* QuotaSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D10CF569EFBA0D390329619 /* QuotaSnapshotStore.swift */; };
+		36BF473FCAC7DE5DB348FF47 /* CloudSnapshotTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 672E32A8B2316F45F658B602 /* CloudSnapshotTransport.swift */; };
 		463577EF3C691EEBD3F38637 /* MuseCodeSubscriptionCLIMeteringMuseUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 993674D583E60FC014103DC0 /* MuseCodeSubscriptionCLIMeteringMuseUsage.swift */; };
+		4C0A50AF1A0AD763B7059419 /* UsageEventHeatmapSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3643D93DF1DF671A7103BF7 /* UsageEventHeatmapSource.swift */; };
+		4CC5DCCC4EC0DCDCF7CCA920 /* QuotaWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6DF3FF75F6930B45DD47719 /* QuotaWindow.swift */; };
+		51A16F18DF57C7399C5EBB32 /* SupplementalStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E19DBE4259AD080000727CF /* SupplementalStats.swift */; };
+		51AD40B7367246E51C59CAFA /* SupplementalStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E19DBE4259AD080000727CF /* SupplementalStats.swift */; };
 		526BB4ED605A40DCDD2B953B /* OllamaCloudProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 707CDF1D03F66808C1D9742D /* OllamaCloudProviderClient.swift */; };
 		53D0D4FE81308907359D330E /* Limit Counter Widget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 1D0D6C4C3162AFCE8932D9AA /* Limit Counter Widget.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5A7E2A5B4CC14C9AA58D915F /* CloudKitSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C938E723B134DAAACF68821 /* CloudKitSync.swift */; };
 		5C0DE11A0B2C3D4E5F601A02 /* ModelUsageProviderLogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0DE11A0B2C3D4E5F601A01 /* ModelUsageProviderLogs.swift */; };
+		5D96344ECB7E33C31C7A66CB /* ProviderIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CE4C6202D1583751878408 /* ProviderIdentity.swift */; };
 		5FC1994788D9A26D9B3F301A /* CodexBankedResetCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E3D642F9B05CB138975BF30 /* CodexBankedResetCredits.swift */; };
 		6042BC1E11766ED57640C35D /* ProviderSetupRail.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAB7B2E575F99511047F53E0 /* ProviderSetupRail.swift */; };
 		61E4C0E3A93DBF38CDFA6148 /* FetchError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 091D0C79D26E2BBC62AA5844 /* FetchError.swift */; };
 		62A7D3E33D5C51BDE687A9AB /* KimiCodeProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2DB3776A619248E5BD93E8E /* KimiCodeProviderClient.swift */; };
 		642CF0747304B530708CE3E3 /* UnifiedCredentialImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E0369C395853B44B32C553 /* UnifiedCredentialImportService.swift */; };
 		694CB19FF67224BECD991042 /* ProviderSetupModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60D62F476C55C73A29C4D5F3 /* ProviderSetupModel.swift */; };
+		6AADF95AEEEC8FED0824F5B1 /* RecentSignals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F69103B0635099EB8E5766D /* RecentSignals.swift */; };
 		6DCE6124F1BFA9234F04BA4E /* SpendProviderClientsSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACB0B959BC01F91EB7D90CC /* SpendProviderClientsSupport.swift */; };
 		760136B5B967579A483B141C /* GeminiProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 005C22E36D2EC6FB0CB38B1E /* GeminiProviderClient.swift */; };
 		762EF4860EAB420E2F9B0413 /* CursorProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A3C24B22B426DF2FCDC41C2 /* CursorProviderClient.swift */; };
+		783342C84BE59E322E08E59A /* QuotaWindowKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970FAAE7CEE0EA48C3C60359 /* QuotaWindowKind.swift */; };
 		79B53F0BC787CFB67D28A1DD /* OpenrouterProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D61446A80E2B98B7411549D7 /* OpenrouterProviderClient.swift */; };
 		7A1C0B5D4E2F4A6B8C0D1E2F3A4B5C6D /* ProviderHubUsageReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0B5D4E2F4A6B8C0D1E2F3A4B5C6E /* ProviderHubUsageReader.swift */; };
 		7DC8C5C4C9CC427F0435A7DE /* OpenaiUsageClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D84AAC14EB0D4817B01D2E05 /* OpenaiUsageClient.swift */; };
 		7E89D215B6A8630D24F2C72F /* ClaudeOauthResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC92F15B487F18F9A6843E0D /* ClaudeOauthResponse.swift */; };
 		801A8F2C1F7ADAA54BBCC25F /* ModelUsageLogScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA75A974458F5B1ED3ED96BE /* ModelUsageLogScanner.swift */; };
+		80B4C77CAC16FE8726EFADB1 /* UsageAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34552BDB8E6E7AF14EC7B5C8 /* UsageAnalytics.swift */; };
 		823855AA90207DEE5462F15A /* QuotaTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 388C5D6216DD6ABC374B9364 /* QuotaTimelineProvider.swift */; };
 		82C9CB6FA174442BC3506475 /* CodexSessionClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75D1E1A2475FDD1DE4CFEDF6 /* CodexSessionClient.swift */; };
-		8415611E15321D8D3003EFFB /* QuotaModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAEF7A76AE81DE224C4627CF /* QuotaModels.swift */; };
+		8A3624CA5EE5F2679D0EA0ED /* Snapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE97432F697E1517857AA6B5 /* Snapshot.swift */; };
 		93F0FA03F34C42244FC77246 /* ClaudeOauthTokenManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A3B764FB1C78D375167E4BB /* ClaudeOauthTokenManagement.swift */; };
+		976B343924993B178C44471D /* BankedResetCredits.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFAC9B5AEDBC6BF9F1B99ED3 /* BankedResetCredits.swift */; };
 		9CD2C6E3630009D1F98B5E2A /* PersistentImportedBrowserSessions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 703A69B4112C6C56CE056C3F /* PersistentImportedBrowserSessions.swift */; };
 		9F3D3B2503B512F1C3D279C4 /* DashboardReorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54E22D41E2516E3B2007F90F /* DashboardReorder.swift */; };
+		A04728300EF5A23FE8205780 /* QuotaPace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BC134A3CE137ED3E2E64BEE /* QuotaPace.swift */; };
 		A08136729B546202562478AC /* ModelUsageDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A08136729B546202562478AD /* ModelUsageDashboardView.swift */; };
 		A08136729B546202562478AE /* ModelUsageDashboardData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A08136729B546202562478AF /* ModelUsageDashboardData.swift */; };
 		A090A16CD728E819CEAB1C12 /* MockData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D74721EA3E8C99B51CF09D /* MockData.swift */; };
@@ -54,22 +71,28 @@
 		A51F1D7A8D634C6DA9E9D6C5 /* CursorSessionImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A7A20A1B4B04E1C9E1C0D5C /* CursorSessionImportView.swift */; };
 		A6E2239C5393436B99DF7012 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C38142DE1DDB3110221F8CF /* DashboardView.swift */; };
 		AA539800C002A05CA2AD6E75 /* ChatgptLocalProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70C2F4945202221F1AFD54F /* ChatgptLocalProviderClient.swift */; };
-		AA65955C07EB3790F62BC8CC /* QuotaModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAEF7A76AE81DE224C4627CF /* QuotaModels.swift */; };
 		AE3CE50218E452F2353349B8 /* LLMActivityHeatmapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B2BE24658E5CB7FD1AC3CA /* LLMActivityHeatmapView.swift */; };
+		AF0FEAA0A701CBA1F16F87BD /* ProviderIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CE4C6202D1583751878408 /* ProviderIdentity.swift */; };
 		B1A64D48BC5A4D97A3A61B0F /* GlassChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5DDB5C9DCE84FA98F4D0E6C /* GlassChrome.swift */; };
 		B6D67D7E3C8B4F2AB0C6C99C /* GlassChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5DDB5C9DCE84FA98F4D0E6C /* GlassChrome.swift */; };
 		B72E54A961CE4815A203FD02 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B72E54A961CE4815A203FD01 /* PrivacyInfo.xcprivacy */; };
 		C277E330E1E1A288294467FB /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 781AD1FD17A6BE8F4DC7D597 /* SettingsView.swift */; };
+		C533597ECDEAF939DD80DCF9 /* QuotaPace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BC134A3CE137ED3E2E64BEE /* QuotaPace.swift */; };
 		C54B4765A7CC70B9189CAA3D /* TelemetryParseCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30658FE372ABF14A79F05A4E /* TelemetryParseCache.swift */; };
 		C5890563D5868124AC951D99 /* AIUsageTrackerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 453A356B3DC03856FB7C92E8 /* AIUsageTrackerApp.swift */; };
 		CE3039AF3E6A07B2823FD146 /* ClaudeProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3458EB6ADCB6760F6F3B77A6 /* ClaudeProviderClient.swift */; };
+		CE74EDD98B15328A20C38C9C /* RecentSignals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F69103B0635099EB8E5766D /* RecentSignals.swift */; };
 		D2004072E4759F9F5EA478AA /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE2EC55F94D5A01B32C9E844 /* KeychainService.swift */; };
 		D74D7BCE027FB67304872A88 /* DevinProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 984AF256BE7E7F0A156C86A5 /* DevinProviderClient.swift */; };
 		D9453E721367E283A0CDD4FA /* MistralWebSubscriptionClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2466C727C50C399D2D174B5F /* MistralWebSubscriptionClient.swift */; };
 		D9DCA9F5A79BF9D4D56CDAAE /* ProviderSetupPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 318D0D0ED844E72B91AFEAF0 /* ProviderSetupPresenter.swift */; };
+		DB57A6A1996F09E84B73D197 /* UsageEventHeatmapSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3643D93DF1DF671A7103BF7 /* UsageEventHeatmapSource.swift */; };
 		DCFBCC5C4EE318F78F03D896 /* ModelUsageLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23C6391C2D181426D71C0A32 /* ModelUsageLedger.swift */; };
 		DD5B5E4FABB1AA1A8D5E4B64 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 78232D955058B7DEEE4A12CF /* Foundation.framework */; };
+		DDB7BC4DFBE9F391C0C896BD /* PeriodGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7C241CF07B83C19AF8B79D0 /* PeriodGrouping.swift */; };
 		DDD693B6BE87A2E553B057AA /* SyncCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82D69C00C45CEED72F493637 /* SyncCoordinator.swift */; };
+		DE0A0B63732E97E1290C967D /* UsageAnalytics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34552BDB8E6E7AF14EC7B5C8 /* UsageAnalytics.swift */; };
+		DE2EF3D76BB3720DEA23E8B1 /* DateHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91BD978B353708E57E13E34 /* DateHelpers.swift */; };
 		DF4CEFB4D95AC4DB05A1CD1F /* MuseCodeSubscriptionWebMeteringDevMetaAiUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A46C55E81338039DC8085B6 /* MuseCodeSubscriptionWebMeteringDevMetaAiUsage.swift */; };
 		E0F113D7689BA87566272F66 /* TaskwraithUnifiedTelemetrySource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A7CADAB5E5D2E1210D4F16F /* TaskwraithUnifiedTelemetrySource.swift */; };
 		E12CEF318D69D31596283C5A /* ProviderSetupSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE38028C16CC359C0E10ED /* ProviderSetupSheet.swift */; };
@@ -78,6 +101,7 @@
 		EA5E7C000000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EA5E7C000000000000000001 /* Assets.xcassets */; };
 		EAFB87C29D9F037A4DC1A183 /* AppStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B75A2D0107FB420C76D5FFD1 /* AppStateStore.swift */; };
 		EC4B8B02DCFF4E83F2A55C7A /* MacosFilePickerExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66EA9BF4198D100FDC47D0CA /* MacosFilePickerExtension.swift */; };
+		EC57E50FABE4F80AE1327ED3 /* CloudSnapshotTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 672E32A8B2316F45F658B602 /* CloudSnapshotTransport.swift */; };
 		EDE1E82AC980C48281C2DF29 /* QuotaCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B8B670098FA9E8DE0AFC40E /* QuotaCardView.swift */; };
 		EEBB000100000000000000B1 /* CloudAlertPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEAA000100000000000000F1 /* CloudAlertPayload.swift */; };
 		EEBB000200000000000000B2 /* AlertNotificationContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEAA000200000000000000F2 /* AlertNotificationContent.swift */; };
@@ -85,10 +109,12 @@
 		EEBB000400000000000000B4 /* MacLocalNotificationPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEAA000400000000000000F4 /* MacLocalNotificationPublisher.swift */; };
 		F0B3D2D3B9D94B0DA94D17F1 /* CodexTelemetryProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D2A9E0A7F7A4D6FB4C8D7D2 /* CodexTelemetryProviderClient.swift */; };
 		F60686F0D9B2C9D255581F5B /* MockData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D74721EA3E8C99B51CF09D /* MockData.swift */; };
+		F63E8BE7F2F0C4DF025E7942 /* QuotaWindowKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970FAAE7CEE0EA48C3C60359 /* QuotaWindowKind.swift */; };
 		F8DB74A08619CA7E8CB41ADB /* CodexUsagePayloadModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4D1969EFFEF5BC70F978ADA /* CodexUsagePayloadModels.swift */; };
 		F9DF3457A4B87B2347A864E3 /* QuotaResetDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A412D664FC277AE00924A744 /* QuotaResetDetector.swift */; };
 		FA1100010000000000000001 /* AntigravityProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1200010000000000000001 /* AntigravityProviderClient.swift */; };
 		FA1100030000000000000003 /* MiniMaxProviderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1200030000000000000003 /* MiniMaxProviderClient.swift */; };
+		FBC3603DD18A2D7CD7CDAE4D /* PeriodGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7C241CF07B83C19AF8B79D0 /* PeriodGrouping.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -128,8 +154,11 @@
 		23C6391C2D181426D71C0A32 /* ModelUsageLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Storage/ModelUsageLedger.swift; sourceTree = SOURCE_ROOT; };
 		2466C727C50C399D2D174B5F /* MistralWebSubscriptionClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MistralWebSubscriptionClient.swift; path = App/Providers/SpendProviderClients/MistralWebSubscriptionClient.swift; sourceTree = SOURCE_ROOT; };
 		2ACB0B959BC01F91EB7D90CC /* SpendProviderClientsSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpendProviderClientsSupport.swift; path = App/Providers/SpendProviderClients/SpendProviderClientsSupport.swift; sourceTree = SOURCE_ROOT; };
+		2BC134A3CE137ED3E2E64BEE /* QuotaPace.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuotaPace.swift; path = Shared/Models/QuotaModels/QuotaPace.swift; sourceTree = SOURCE_ROOT; };
+		2E19DBE4259AD080000727CF /* SupplementalStats.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SupplementalStats.swift; path = Shared/Models/QuotaModels/SupplementalStats.swift; sourceTree = SOURCE_ROOT; };
 		30658FE372ABF14A79F05A4E /* TelemetryParseCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TelemetryParseCache.swift; path = Shared/Storage/TelemetryParseCache.swift; sourceTree = SOURCE_ROOT; };
 		318D0D0ED844E72B91AFEAF0 /* ProviderSetupPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderSetupPresenter.swift; path = App/Views/ProviderSetup/ProviderSetupPresenter.swift; sourceTree = SOURCE_ROOT; };
+		34552BDB8E6E7AF14EC7B5C8 /* UsageAnalytics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UsageAnalytics.swift; path = Shared/Models/QuotaModels/UsageAnalytics.swift; sourceTree = SOURCE_ROOT; };
 		3458EB6ADCB6760F6F3B77A6 /* ClaudeProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ClaudeProviderClient.swift; path = App/Providers/ProviderClient/ClaudeProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		388C5D6216DD6ABC374B9364 /* QuotaTimelineProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuotaTimelineProvider.swift; path = Widget/QuotaTimelineProvider.swift; sourceTree = SOURCE_ROOT; };
 		38D51A4DFB9E070E656F1220 /* APIUsageReportingConsoleOrganisationCostReports.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = APIUsageReportingConsoleOrganisationCostReports.swift; path = App/Providers/ProviderClient/APIUsageReportingConsoleOrganisationCostReports.swift; sourceTree = SOURCE_ROOT; };
@@ -144,11 +173,13 @@
 		60D62F476C55C73A29C4D5F3 /* ProviderSetupModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderSetupModel.swift; path = App/Views/ProviderSetup/ProviderSetupModel.swift; sourceTree = SOURCE_ROOT; };
 		6497EE5E8894C69C0C3FED10 /* AIUsageWidgetExtension.iOS.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; name = AIUsageWidgetExtension.iOS.entitlements; path = Widget/AIUsageWidgetExtension.iOS.entitlements; sourceTree = SOURCE_ROOT; };
 		66EA9BF4198D100FDC47D0CA /* MacosFilePickerExtension.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MacosFilePickerExtension.swift; path = App/Providers/ProviderClient/MacosFilePickerExtension.swift; sourceTree = SOURCE_ROOT; };
+		672E32A8B2316F45F658B602 /* CloudSnapshotTransport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CloudSnapshotTransport.swift; path = Shared/Models/QuotaModels/CloudSnapshotTransport.swift; sourceTree = SOURCE_ROOT; };
 		6A7A20A1B4B04E1C9E1C0D5C /* CursorSessionImportView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CursorSessionImportView.swift; path = App/Views/CursorSessionImportView.swift; sourceTree = SOURCE_ROOT; };
 		6A7CADAB5E5D2E1210D4F16F /* TaskwraithUnifiedTelemetrySource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TaskwraithUnifiedTelemetrySource.swift; path = App/Providers/ProviderClient/TaskwraithUnifiedTelemetrySource.swift; sourceTree = SOURCE_ROOT; };
 		6C938E723B134DAAACF68821 /* CloudKitSync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CloudKitSync.swift; path = App/CloudKitSync.swift; sourceTree = SOURCE_ROOT; };
 		6F1EF67E68A2FC3E8C12F2B6 /* GrokProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GrokProvider.swift; path = App/Providers/ProviderClient/GrokProvider.swift; sourceTree = SOURCE_ROOT; };
 		6F393F10FE8DB2AE711128DD /* MetaMuseLocalMetering.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MetaMuseLocalMetering.swift; path = App/Providers/SpendProviderClients/MetaMuseLocalMetering.swift; sourceTree = SOURCE_ROOT; };
+		6F69103B0635099EB8E5766D /* RecentSignals.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RecentSignals.swift; path = Shared/Models/QuotaModels/RecentSignals.swift; sourceTree = SOURCE_ROOT; };
 		703A69B4112C6C56CE056C3F /* PersistentImportedBrowserSessions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PersistentImportedBrowserSessions.swift; path = App/Providers/SpendProviderClients/PersistentImportedBrowserSessions.swift; sourceTree = SOURCE_ROOT; };
 		707CDF1D03F66808C1D9742D /* OllamaCloudProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OllamaCloudProviderClient.swift; path = App/Providers/ProviderClient/OllamaCloudProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		71E0369C395853B44B32C553 /* UnifiedCredentialImportService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UnifiedCredentialImportService.swift; path = App/Providers/ProviderClient/UnifiedCredentialImportService.swift; sourceTree = SOURCE_ROOT; };
@@ -158,11 +189,14 @@
 		7A1C0B5D4E2F4A6B8C0D1E2F3A4B5C6E /* ProviderHubUsageReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Providers/ProviderHubUsageReader.swift; sourceTree = SOURCE_ROOT; };
 		7F5B1DF915E921BF8697FD1A /* GenericWebBillingClientMetaCerebras.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GenericWebBillingClientMetaCerebras.swift; path = App/Providers/SpendProviderClients/GenericWebBillingClientMetaCerebras.swift; sourceTree = SOURCE_ROOT; };
 		82D69C00C45CEED72F493637 /* SyncCoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SyncCoordinator.swift; path = App/SyncCoordinator.swift; sourceTree = SOURCE_ROOT; };
+		84CE4C6202D1583751878408 /* ProviderIdentity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderIdentity.swift; path = Shared/Models/QuotaModels/ProviderIdentity.swift; sourceTree = SOURCE_ROOT; };
 		8A3B764FB1C78D375167E4BB /* ClaudeOauthTokenManagement.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ClaudeOauthTokenManagement.swift; path = App/Providers/ProviderClient/ClaudeOauthTokenManagement.swift; sourceTree = SOURCE_ROOT; };
 		8A3C24B22B426DF2FCDC41C2 /* CursorProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CursorProviderClient.swift; path = App/Providers/ProviderClient/CursorProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		8D2A9E0A7F7A4D6FB4C8D7D2 /* CodexTelemetryProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CodexTelemetryProviderClient.swift; path = App/Providers/CodexTelemetryProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		917535DA819A97528F602CF4 /* ModelUsageAnalytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Models/ModelUsageAnalytics.swift; sourceTree = SOURCE_ROOT; };
 		939F535484B8F04B64834EC0 /* ProviderSetupCanvas.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderSetupCanvas.swift; path = App/Views/ProviderSetup/ProviderSetupCanvas.swift; sourceTree = SOURCE_ROOT; };
+		96D687EA1C285822B7235125 /* ProviderAccounts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderAccounts.swift; path = Shared/Models/QuotaModels/ProviderAccounts.swift; sourceTree = SOURCE_ROOT; };
+		970FAAE7CEE0EA48C3C60359 /* QuotaWindowKind.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuotaWindowKind.swift; path = Shared/Models/QuotaModels/QuotaWindowKind.swift; sourceTree = SOURCE_ROOT; };
 		984AF256BE7E7F0A156C86A5 /* DevinProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DevinProviderClient.swift; path = App/Providers/ProviderClient/DevinProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		993674D583E60FC014103DC0 /* MuseCodeSubscriptionCLIMeteringMuseUsage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MuseCodeSubscriptionCLIMeteringMuseUsage.swift; path = App/Providers/SpendProviderClients/MuseCodeSubscriptionCLIMeteringMuseUsage.swift; sourceTree = SOURCE_ROOT; };
 		9C38142DE1DDB3110221F8CF /* DashboardView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DashboardView.swift; path = App/Views/DashboardView.swift; sourceTree = SOURCE_ROOT; };
@@ -174,26 +208,31 @@
 		A42BC5382F9140180096DECB /* Limit Counter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Limit Counter.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A4D1969EFFEF5BC70F978ADA /* CodexUsagePayloadModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CodexUsagePayloadModels.swift; path = App/Providers/ProviderClient/CodexUsagePayloadModels.swift; sourceTree = SOURCE_ROOT; };
 		A5DE38028C16CC359C0E10ED /* ProviderSetupSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderSetupSheet.swift; path = App/Views/ProviderSetup/ProviderSetupSheet.swift; sourceTree = SOURCE_ROOT; };
+		A6DF3FF75F6930B45DD47719 /* QuotaWindow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuotaWindow.swift; path = Shared/Models/QuotaModels/QuotaWindow.swift; sourceTree = SOURCE_ROOT; };
 		A6F7AA1ACA8CFD5FBF70D259 /* ProviderDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderDetailView.swift; path = App/Views/ProviderDetailView.swift; sourceTree = SOURCE_ROOT; };
 		AA75A974458F5B1ED3ED96BE /* ModelUsageLogScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Providers/ModelUsageLogScanner.swift; sourceTree = SOURCE_ROOT; };
+		B3643D93DF1DF671A7103BF7 /* UsageEventHeatmapSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UsageEventHeatmapSource.swift; path = Shared/Models/QuotaModels/UsageEventHeatmapSource.swift; sourceTree = SOURCE_ROOT; };
 		B5DDB5C9DCE84FA98F4D0E6C /* GlassChrome.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlassChrome.swift; path = Shared/Views/GlassChrome.swift; sourceTree = SOURCE_ROOT; };
 		B70C2F4945202221F1AFD54F /* ChatgptLocalProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ChatgptLocalProviderClient.swift; path = App/Providers/ProviderClient/ChatgptLocalProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		B72E54A961CE4815A203FD01 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Widget/PrivacyInfo.xcprivacy; sourceTree = SOURCE_ROOT; };
 		B75A2D0107FB420C76D5FFD1 /* AppStateStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppStateStore.swift; path = App/AppStateStore.swift; sourceTree = SOURCE_ROOT; };
+		BFAC9B5AEDBC6BF9F1B99ED3 /* BankedResetCredits.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BankedResetCredits.swift; path = Shared/Models/QuotaModels/BankedResetCredits.swift; sourceTree = SOURCE_ROOT; };
 		C7D74721EA3E8C99B51CF09D /* MockData.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MockData.swift; path = Shared/Models/MockData.swift; sourceTree = SOURCE_ROOT; };
 		CE2EC55F94D5A01B32C9E844 /* KeychainService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = KeychainService.swift; path = App/Keychain/KeychainService.swift; sourceTree = SOURCE_ROOT; };
 		D22E20E4DCE402F868C1A4BD /* ModelRateCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Models/ModelRateCatalog.swift; sourceTree = SOURCE_ROOT; };
 		D61446A80E2B98B7411549D7 /* OpenrouterProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OpenrouterProviderClient.swift; path = App/Providers/ProviderClient/OpenrouterProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		D84AAC14EB0D4817B01D2E05 /* OpenaiUsageClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OpenaiUsageClient.swift; path = App/Providers/ProviderClient/OpenaiUsageClient.swift; sourceTree = SOURCE_ROOT; };
 		DAB7B2E575F99511047F53E0 /* ProviderSetupRail.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderSetupRail.swift; path = App/Views/ProviderSetup/ProviderSetupRail.swift; sourceTree = SOURCE_ROOT; };
+		DE97432F697E1517857AA6B5 /* Snapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Snapshot.swift; path = Shared/Models/QuotaModels/Snapshot.swift; sourceTree = SOURCE_ROOT; };
 		E2DB3776A619248E5BD93E8E /* KimiCodeProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = KimiCodeProviderClient.swift; path = App/Providers/ProviderClient/KimiCodeProviderClient.swift; sourceTree = SOURCE_ROOT; };
+		E91BD978B353708E57E13E34 /* DateHelpers.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DateHelpers.swift; path = Shared/Models/QuotaModels/DateHelpers.swift; sourceTree = SOURCE_ROOT; };
 		E9AA1EB65E9698EFC16C5E94 /* TokenPlanWebMeteringQwenModelStudioXiaomiMimo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TokenPlanWebMeteringQwenModelStudioXiaomiMimo.swift; path = App/Providers/SpendProviderClients/TokenPlanWebMeteringQwenModelStudioXiaomiMimo.swift; sourceTree = SOURCE_ROOT; };
 		EA5E7C000000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Widget/Assets.xcassets; sourceTree = SOURCE_ROOT; };
-		EAEF7A76AE81DE224C4627CF /* QuotaModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = QuotaModels.swift; path = Shared/Models/QuotaModels.swift; sourceTree = SOURCE_ROOT; };
 		EEAA000100000000000000F1 /* CloudAlertPayload.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CloudAlertPayload.swift; path = Shared/Models/CloudAlertPayload.swift; sourceTree = SOURCE_ROOT; };
 		EEAA000200000000000000F2 /* AlertNotificationContent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AlertNotificationContent.swift; path = Shared/Notifications/AlertNotificationContent.swift; sourceTree = SOURCE_ROOT; };
 		EEAA000300000000000000F3 /* LocalNotificationPublisher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LocalNotificationPublisher.swift; path = App/LocalNotificationPublisher.swift; sourceTree = SOURCE_ROOT; };
 		EEAA000400000000000000F4 /* MacLocalNotificationPublisher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MacLocalNotificationPublisher.swift; path = App/MacLocalNotificationPublisher.swift; sourceTree = SOURCE_ROOT; };
+		F7C241CF07B83C19AF8B79D0 /* PeriodGrouping.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PeriodGrouping.swift; path = Shared/Models/QuotaModels/PeriodGrouping.swift; sourceTree = SOURCE_ROOT; };
 		FA1200010000000000000001 /* AntigravityProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AntigravityProviderClient.swift; path = App/Providers/AntigravityProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		FA1200030000000000000003 /* MiniMaxProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MiniMaxProviderClient.swift; path = App/Providers/MiniMaxProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		FC92F15B487F18F9A6843E0D /* ClaudeOauthResponse.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ClaudeOauthResponse.swift; path = App/Providers/ProviderClient/ClaudeOauthResponse.swift; sourceTree = SOURCE_ROOT; };
@@ -273,6 +312,28 @@
 				21B2BE24658E5CB7FD1AC3CA /* LLMActivityHeatmapView.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		8A46C39C59A4208819124F44 /* QuotaModels */ = {
+			isa = PBXGroup;
+			children = (
+				84CE4C6202D1583751878408 /* ProviderIdentity.swift */,
+				970FAAE7CEE0EA48C3C60359 /* QuotaWindowKind.swift */,
+				2BC134A3CE137ED3E2E64BEE /* QuotaPace.swift */,
+				A6DF3FF75F6930B45DD47719 /* QuotaWindow.swift */,
+				F7C241CF07B83C19AF8B79D0 /* PeriodGrouping.swift */,
+				2E19DBE4259AD080000727CF /* SupplementalStats.swift */,
+				6F69103B0635099EB8E5766D /* RecentSignals.swift */,
+				BFAC9B5AEDBC6BF9F1B99ED3 /* BankedResetCredits.swift */,
+				B3643D93DF1DF671A7103BF7 /* UsageEventHeatmapSource.swift */,
+				34552BDB8E6E7AF14EC7B5C8 /* UsageAnalytics.swift */,
+				DE97432F697E1517857AA6B5 /* Snapshot.swift */,
+				96D687EA1C285822B7235125 /* ProviderAccounts.swift */,
+				672E32A8B2316F45F658B602 /* CloudSnapshotTransport.swift */,
+				E91BD978B353708E57E13E34 /* DateHelpers.swift */,
+			);
+			name = QuotaModels;
+			path = QuotaModels;
 			sourceTree = "<group>";
 		};
 		8B42C81774DA3E0851F628FC /* iOS */ = {
@@ -411,11 +472,11 @@
 			isa = PBXGroup;
 			children = (
 				C7D74721EA3E8C99B51CF09D /* MockData.swift */,
-				EAEF7A76AE81DE224C4627CF /* QuotaModels.swift */,
 				917535DA819A97528F602CF4 /* ModelUsageAnalytics.swift */,
 				D22E20E4DCE402F868C1A4BD /* ModelRateCatalog.swift */,
 				EEAA000100000000000000F1 /* CloudAlertPayload.swift */,
 				A412D664FC277AE00924A744 /* QuotaResetDetector.swift */,
+				8A46C39C59A4208819124F44 /* QuotaModels */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -563,10 +624,23 @@
 			files = (
 				823855AA90207DEE5462F15A /* QuotaTimelineProvider.swift in Sources */,
 				A090A16CD728E819CEAB1C12 /* MockData.swift in Sources */,
-				AA65955C07EB3790F62BC8CC /* QuotaModels.swift in Sources */,
 				1F9EEC85B141691DB92F7A79 /* QuotaSnapshotStore.swift in Sources */,
 				E5F58CBAF2274B5E6338D4D1 /* QuotaCardView.swift in Sources */,
 				B6D67D7E3C8B4F2AB0C6C99C /* GlassChrome.swift in Sources */,
+				5D96344ECB7E33C31C7A66CB /* ProviderIdentity.swift in Sources */,
+				F63E8BE7F2F0C4DF025E7942 /* QuotaWindowKind.swift in Sources */,
+				C533597ECDEAF939DD80DCF9 /* QuotaPace.swift in Sources */,
+				4CC5DCCC4EC0DCDCF7CCA920 /* QuotaWindow.swift in Sources */,
+				DDB7BC4DFBE9F391C0C896BD /* PeriodGrouping.swift in Sources */,
+				51A16F18DF57C7399C5EBB32 /* SupplementalStats.swift in Sources */,
+				6AADF95AEEEC8FED0824F5B1 /* RecentSignals.swift in Sources */,
+				2B5886F60A14F19ABE9E1662 /* BankedResetCredits.swift in Sources */,
+				DB57A6A1996F09E84B73D197 /* UsageEventHeatmapSource.swift in Sources */,
+				80B4C77CAC16FE8726EFADB1 /* UsageAnalytics.swift in Sources */,
+				26D9CC94E254ADB6D4768CC8 /* Snapshot.swift in Sources */,
+				11AA83C8AF8671B86C32D132 /* ProviderAccounts.swift in Sources */,
+				EC57E50FABE4F80AE1327ED3 /* CloudSnapshotTransport.swift in Sources */,
+				2DAFC4984081A21F2C2C006F /* DateHelpers.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -581,7 +655,6 @@
 				801A8F2C1F7ADAA54BBCC25F /* ModelUsageLogScanner.swift in Sources */,
 				7A1C0B5D4E2F4A6B8C0D1E2F3A4B5C6D /* ProviderHubUsageReader.swift in Sources */,
 				5C0DE11A0B2C3D4E5F601A02 /* ModelUsageProviderLogs.swift in Sources */,
-				8415611E15321D8D3003EFFB /* QuotaModels.swift in Sources */,
 				35C9EA7C7BB8D2CE2FC27BE1 /* QuotaSnapshotStore.swift in Sources */,
 				EDE1E82AC980C48281C2DF29 /* QuotaCardView.swift in Sources */,
 				C5890563D5868124AC951D99 /* AIUsageTrackerApp.swift in Sources */,
@@ -646,6 +719,20 @@
 				04FCD514BBD11BBCAF6DFBA5 /* TokenPlanWebMeteringQwenModelStudioXiaomiMimo.swift in Sources */,
 				463577EF3C691EEBD3F38637 /* MuseCodeSubscriptionCLIMeteringMuseUsage.swift in Sources */,
 				DF4CEFB4D95AC4DB05A1CD1F /* MuseCodeSubscriptionWebMeteringDevMetaAiUsage.swift in Sources */,
+				AF0FEAA0A701CBA1F16F87BD /* ProviderIdentity.swift in Sources */,
+				783342C84BE59E322E08E59A /* QuotaWindowKind.swift in Sources */,
+				A04728300EF5A23FE8205780 /* QuotaPace.swift in Sources */,
+				18DF964C08936D7D1DAB8CB5 /* QuotaWindow.swift in Sources */,
+				FBC3603DD18A2D7CD7CDAE4D /* PeriodGrouping.swift in Sources */,
+				51AD40B7367246E51C59CAFA /* SupplementalStats.swift in Sources */,
+				CE74EDD98B15328A20C38C9C /* RecentSignals.swift in Sources */,
+				976B343924993B178C44471D /* BankedResetCredits.swift in Sources */,
+				4C0A50AF1A0AD763B7059419 /* UsageEventHeatmapSource.swift in Sources */,
+				DE0A0B63732E97E1290C967D /* UsageAnalytics.swift in Sources */,
+				8A3624CA5EE5F2679D0EA0ED /* Snapshot.swift in Sources */,
+				04E7A8A1B5EED8F8770D2228 /* ProviderAccounts.swift in Sources */,
+				36BF473FCAC7DE5DB348FF47 /* CloudSnapshotTransport.swift in Sources */,
+				DE2EF3D76BB3720DEA23E8B1 /* DateHelpers.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

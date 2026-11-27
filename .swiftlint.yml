@@ -1,0 +1,53 @@
+# SwiftLint baseline for Limit Counter — warn-only by design.
+# Mirrors the conventions in docs/ARCHITECTURE.md: no file should grow past
+# ~800 lines without a split plan, types past ~400 lines, functions past ~80.
+# Legacy files exceed some thresholds on purpose; the warnings are the backlog,
+# not build failures. Never wire SwiftLint into a build-blocking step without
+# the user's explicit approval.
+
+only_rules:
+  - line_length
+  - file_length
+  - type_body_length
+  - function_body_length
+  - cyclomatic_complexity
+  - identifier_name
+  - force_cast
+  - force_try
+  - todo
+  - trailing_newline
+  - vertical_whitespace
+
+line_length:
+  warning: 160
+  error: 400
+  ignores_comments: true
+  ignores_urls: true
+
+file_length:
+  warning: 800
+  error: 1200
+
+type_body_length:
+  warning: 400
+  error: 600
+
+function_body_length:
+  warning: 80
+  error: 120
+
+cyclomatic_complexity:
+  warning: 15
+  error: 25
+
+identifier_name:
+  min_length:
+    warning: 2
+    error: 1
+  max_length:
+    warning: 60
+    error: 80
+
+force_cast: warning
+force_try: warning
+todo: warning

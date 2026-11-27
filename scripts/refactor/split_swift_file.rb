@@ -49,7 +49,7 @@ header = lines[0...marks.first]
 imports = []
 preamble = []
 header.each do |l|
-  if preamble.empty? && l =~ /^\s*(import\s|#if|#endif|#else|\/\/|$)/
+  if preamble.empty? && l =~ /^\s*(import\s|#if|#endif|#elseif|#else|\/\/|$)/
     imports << l
   else
     preamble << l

@@ -79,11 +79,11 @@ Work down this list top-first; each item is independently verifiable with
 | 1 | `App/Providers/ProviderClient.swift` | was 15,804 lines, 154 top-level decls, ~650 KB | God file: 19 providers' clients, credential import, file pickers, mock client in one file | DONE: split into `App/Providers/ProviderClient/` (22 files) via `scripts/refactor/split_swift_file.rb`; 13 cross-section `private` decls promoted to internal; app + widget builds green, all suites pass |
 | 2 | `App/Providers/SpendProviderClients.swift` | was 7,434 lines | Mistral + Meta/Cerebras + Qwen/MiMo + Muse web/CLI clients in one file | DONE: split into `App/Providers/SpendProviderClients/` (8 files incl. a synthesized `…Support.swift` for pre-MARK content); 12 private decls + the `String.nilIfEmpty` extension promoted; Antigravity's duplicate `nilIfEmpty` deleted; both targets build green |
 | 3 | Duplicated parsing helpers | — | `clampedPercent`, `isoString`, `boundedFileData`, date/percent parsing still duplicated across `ProviderClient/` and `SpendProviderClients/` files (`nilIfEmpty` already deduped) | Extract one `App/Providers/ProviderSupport.swift` (internal) and delete the copies |
-| 4 | `Shared/Models/QuotaModels.swift` | 3,152 lines | All quota models in one file | Split per model into `Shared/Models/Quota*.swift` files |
+| 4 | `Shared/Models/QuotaModels.swift` | was 3,152 lines | All quota models in one file | DONE: split into `Shared/Models/QuotaModels/` (14 files, one per MARK section); both targets build green, all suites pass |
 | 5 | `App/Views/SettingsView.swift` / `DashboardView.swift` | 2,359 / 2,342 lines | View + logic mixed | Extract view models/presenters next to the views (cf. `Views/ProviderSetup/`) |
 | 6 | `Widget/QuotaTimelineProvider.swift` | 2,110 lines | Timeline provider + rendering in one file | Split provider/timeline model/rendering |
 | 7 | Test scripts | was 29 near-duplicate `run_*_tests.sh` | Divergent flags, outputs, source lists | DONE: consolidated into `scripts/test_suites.sh` + `scripts/run_tests.sh`; legacy names are shims |
-| 8 | No lint config | — | no `.swiftlint.yml` / `.editorconfig` | Add SwiftLint config matching the conventions above (opt-in, warn-only) |
+| 8 | No lint config | — | no `.swiftlint.yml` / `.editorconfig` | DONE: `.swiftlint.yml` added, warn-only (length/complexity/force-cast thresholds matching the conventions above); not wired into any build step |
 | 9 | Agent-collaboration infra | — | no claims/gates/hooks | DONE: `scripts/agent/claim.sh`, `scripts/agent/gate.sh`, `hooks/`, `docs/agent-doctrine/AGENT_WORKFLOW.md` |
 
 Rule of thumb for new work: add a file in the right module, register its test
