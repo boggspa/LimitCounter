@@ -12,7 +12,7 @@
 # Shared building blocks (keep in sync with the app target's sources).
 TS_CORE=(
   Shared/Models/QuotaModels/*.swift
-  Shared/Storage/QuotaSnapshotStore.swift
+  Shared/Storage/QuotaSnapshotStore/*.swift
   Shared/Storage/TelemetryParseCache.swift
   App/Keychain/KeychainService.swift
   App/Providers/ProviderClient/*.swift
@@ -45,7 +45,7 @@ suite__claude_usage() {
 }
 
 suite__cloud_snapshot() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore.swift Tests/CloudSnapshotPayloadTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/CloudSnapshotPayloadTests.swift)
 }
 
 suite__codex_session_usage() {
@@ -98,7 +98,7 @@ suite__local_notification_delivery() {
   SOURCES=(
     Shared/Models/QuotaModels/*.swift
     Shared/Models/CloudAlertPayload.swift
-    Shared/Storage/QuotaSnapshotStore.swift
+    Shared/Storage/QuotaSnapshotStore/*.swift
     Shared/Storage/TelemetryParseCache.swift
     Shared/Notifications/AlertNotificationContent.swift
     App/MacLocalNotificationPublisher.swift
@@ -108,7 +108,7 @@ suite__local_notification_delivery() {
 }
 
 suite__meter_order() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore.swift Tests/MeterOrderTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/MeterOrderTests.swift)
 }
 
 suite__minimax() {
@@ -137,7 +137,7 @@ suite__ollama() {
 }
 
 suite__pinned_panel() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore.swift Tests/PinnedPanelStoreTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/PinnedPanelStoreTests.swift)
 }
 
 suite__provider_account() {
@@ -146,7 +146,7 @@ suite__provider_account() {
     Shared/Models/QuotaModels/*.swift
     Shared/Models/CloudAlertPayload.swift
     Shared/Models/QuotaResetDetector/*.swift
-    Shared/Storage/QuotaSnapshotStore.swift
+    Shared/Storage/QuotaSnapshotStore/*.swift
     Shared/Storage/TelemetryParseCache.swift
     App/Keychain/KeychainService.swift
     App/Providers/ProviderClient/*.swift
@@ -161,7 +161,7 @@ suite__provider_account() {
 }
 
 suite__provider_card_order() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore.swift Tests/ProviderCardOrderTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/ProviderCardOrderTests.swift)
 }
 
 suite__provider_hub_usage() {
@@ -182,7 +182,7 @@ suite__quota_pace() {
 
 suite__quota_period_grouping() {
   FLAGS=(-enable-testing)
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore.swift Tests/QuotaPeriodGroupingTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/QuotaPeriodGroupingTests.swift)
   FRAMEWORKS=(AppKit)
 }
 
@@ -204,7 +204,7 @@ suite__sign_in_browser() {
 }
 
 suite__storage_cache() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore.swift Shared/Storage/TelemetryParseCache.swift Tests/StorageCacheTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/TelemetryParseCache.swift Tests/StorageCacheTests.swift)
 }
 
 suite__usage_alert_builder() {
@@ -218,7 +218,7 @@ suite__widget_account_parity() {
     Shared/Models/MockData.swift
     Shared/Models/ModelRateCatalog.swift
     Shared/Models/ModelUsageAnalytics.swift
-    Shared/Storage/QuotaSnapshotStore.swift
+    Shared/Storage/QuotaSnapshotStore/*.swift
     Shared/Storage/ModelUsageLedger.swift
     Shared/Views/GlassChrome.swift
     Shared/Views/QuotaCardView/*.swift

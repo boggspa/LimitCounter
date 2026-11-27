@@ -94,7 +94,12 @@ Additional god files already split with `scripts/refactor/split_swift_file.rb`
 (9 files), `Shared/Models/QuotaResetDetector.swift` → `Shared/Models/QuotaResetDetector/`
 (3 files), and via `--by-decls` (top-level-declaration chunks for files without
 MARKs): `App/Providers/CodexTelemetryProviderClient.swift` (2 files),
-`App/CloudKitSync.swift` (2), `App/SyncCoordinator.swift` (2). The script handles
+`App/CloudKitSync.swift` (2), `App/SyncCoordinator.swift` (2),
+`App/MenuBarController.swift` (whole-file `#if os(macOS)` wrapper is peeled and
+re-wrapped per chunk), `Shared/Storage/QuotaSnapshotStore.swift` (2),
+`App/Views/ProviderDetailView.swift` (2), `App/Views/SettingsView.swift` (4),
+`App/Views/DashboardView.swift` (4). The splitter only breaks at top-level
+declarations (brace-depth aware), keeps `#if/#endif` pairs together, handles
 pre-MARK preambles, overloads, private extensions, standalone attribute lines,
 and transitive private-type exposure.
 

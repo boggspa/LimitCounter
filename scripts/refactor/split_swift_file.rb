@@ -81,6 +81,18 @@ end
 # first declaration. Returns [imports, chunks].
 def split_by_decls(lines, base, max_lines)
   boundary_re = /^(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private|fileprivate|nonisolated|final|open)\s+)*(?:struct|enum|class|actor|protocol|extension|func|typealias|let|var)\b/
+
+  # whole-file `#if … #endif` wrapper (e.g. everything inside #if os(macOS)):
+  # peel it off and re-wrap every output chunk individually
+  wrapper = nil
+  first_if = lines.index { |l| l =~ /^#if/ }
+  first_decl = lines.index { |l| l =~ boundary_re }
+  if first_if && first_decl && first_if < first_decl && lines.last =~ /^#endif/ &&
+     !unbalanced?(lines[(first_if + 1)...-1] || [])
+    wrapper = [lines[first_if], lines.last]
+    lines = lines[0...first_if] + (lines[(first_if + 1)...-1] || [])
+  end
+
   i = 0
   imports = []
   while i < lines.length && lines[i] =~ /^\s*(import\s|#if|#endif|#elseif|#else|\/\/|$)/
@@ -92,11 +104,14 @@ def split_by_decls(lines, base, max_lines)
   units = []
   cur = []
   pending = []
+  depth = 0 # brace depth: a boundary only counts at top level (depth 0), so a
+            # column-0 `#if` inside a declaration body never splits it
   rest.each do |l|
-    if l =~ /^\s*(\/\/|\/\*|\*)/ || l.strip.empty? || l =~ /^\s*@\w+/
+    code = l.gsub(/"[^"]*"/, '""') # ignore braces inside string literals
+    if depth == 0 && (l =~ /^\s*(\/\/|\/\*|\*)/ || l.strip.empty? || l =~ /^\s*@\w+/)
       # comments, blanks and standalone attribute lines wait for their decl
       pending << l
-    elsif l =~ boundary_re || l =~ /^#if/
+    elsif depth == 0 && (l =~ boundary_re || l =~ /^#if/)
       units << cur unless cur.empty?
       cur = pending + [l]
       pending = []
@@ -105,6 +120,7 @@ def split_by_decls(lines, base, max_lines)
       pending = []
       cur << l
     end
+    depth += code.scan('{').count - code.scan('}').count
   end
   units << cur unless cur.empty?
 
@@ -134,6 +150,7 @@ def split_by_decls(lines, base, max_lines)
     first = c.find { |l| l =~ boundary_re }
     decl = first && first[name_re, 1]
     body = decl ? ["// MARK: - #{decl}"] + c : c
+    body = [wrapper[0]] + body + [wrapper[1]] if wrapper
     { title: decl || 'Part', lines: body }
   end
   [imports, chunks]
