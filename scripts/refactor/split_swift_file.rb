@@ -3,6 +3,11 @@
 # into one file per section, and register the new files in the Xcode project.
 #
 #   ruby scripts/refactor/split_swift_file.rb App/Providers/ProviderClient.swift [--dry-run]
+#   ruby scripts/refactor/split_swift_file.rb App/SyncCoordinator.swift --by-decls [--max-lines N] [--dry-run]
+#
+# --by-decls splits at top-level declaration boundaries (for files without
+# MARK sections), packing declarations into chunks of at most --max-lines
+# (default 800). Each output file is named after the first declaration in it.
 #
 # What it does:
 #   * every `// MARK: - <Title>` starts a new file <OutDir>/<Title>.swift
@@ -27,8 +32,10 @@ REPO_ROOT = File.expand_path('../..', __dir__)
 PROJECT_PATH = File.join(REPO_ROOT, 'LLMUsageCounter.xcodeproj')
 
 DRY_RUN = ARGV.delete('--dry-run')
+BY_DECLS = ARGV.delete('--by-decls')
+MAX_LINES = (ARGV.delete('--max-lines') ? ARGV.shift : 800).to_i
 rel = ARGV[0]
-abort "usage: ruby scripts/refactor/split_swift_file.rb <repo-relative.swift> [--dry-run]" unless rel
+abort "usage: ruby scripts/refactor/split_swift_file.rb <repo-relative.swift> [--by-decls] [--max-lines N] [--dry-run]" unless rel
 abs = File.expand_path(rel, REPO_ROOT)
 abort "not a file: #{abs}" unless File.file?(abs)
 
@@ -36,35 +43,103 @@ lines = File.readlines(abs, chomp: true)
 base = File.basename(abs, '.swift')
 outdir = File.join(File.dirname(abs), base)
 
-# ── 1. Split at MARK boundaries ─────────────────────────────────────────────
-mark_re = /^\/\/ MARK: - (.+)$/
-marks = lines.each_index.select { |i| lines[i] =~ mark_re }
-abort "no '// MARK: -' sections found in #{rel}" if marks.empty?
+def unbalanced?(ls)
+  ls.count { |l| l =~ /^#if/ } != ls.count { |l| l =~ /^#endif/ }
+end
 
-# The leading run of imports/comments/blank lines is prepended to every output
-# file. Anything else before the first MARK is real content: it becomes a
-# `<Base>Support.swift` chunk so files with declarations above their first MARK
-# split too.
-header = lines[0...marks.first]
-imports = []
-preamble = []
-header.each do |l|
-  if preamble.empty? && l =~ /^\s*(import\s|#if|#endif|#elseif|#else|\/\/|$)/
-    imports << l
-  else
-    preamble << l
+# MARK mode: split at `// MARK: -` boundaries; the leading import/comment run
+# is prepended to every output file, and any other pre-MARK content becomes a
+# `<Base>Support.swift` chunk. Returns [imports, chunks].
+def split_by_marks(lines, base)
+  mark_re = /^\/\/ MARK: - (.+)$/
+  marks = lines.each_index.select { |i| lines[i] =~ mark_re }
+  abort "no '// MARK: -' sections found" if marks.empty?
+  header = lines[0...marks.first]
+  imports = []
+  preamble = []
+  header.each do |l|
+    if preamble.empty? && l =~ /^\s*(import\s|#if|#endif|#elseif|#else|\/\/|$)/
+      imports << l
+    else
+      preamble << l
+    end
   end
+  chunks = []
+  if preamble.any? { |l| l =~ /\S/ && l !~ /^\s*(\/\/|$)/ }
+    chunks << { title: 'Support', file: "#{base}Support.swift",
+                 lines: ['// MARK: - Support'] + preamble }
+  end
+  marks.each_with_index do |mi, k|
+    mend = (marks[k + 1] || lines.length) - 1
+    chunks << { title: lines[mi][mark_re, 1], lines: lines[mi..mend] }
+  end
+  [imports, chunks]
 end
 
-chunks = []
-if preamble.any? { |l| l =~ /\S/ && l !~ /^\s*(\/\/|$)/ }
-  chunks << { title: 'Support', file: "#{base}Support.swift",
-               lines: ['// MARK: - Support'] + preamble }
+# --by-decls mode: split at top-level declaration boundaries and pack the
+# declarations into chunks of at most max_lines. Each chunk is named after its
+# first declaration. Returns [imports, chunks].
+def split_by_decls(lines, base, max_lines)
+  boundary_re = /^(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|internal|private|fileprivate|nonisolated|final|open)\s+)*(?:struct|enum|class|actor|protocol|extension|func|typealias|let|var)\b/
+  i = 0
+  imports = []
+  while i < lines.length && lines[i] =~ /^\s*(import\s|#if|#endif|#elseif|#else|\/\/|$)/
+    imports << lines[i]
+    i += 1
+  end
+  rest = lines[i..-1] || []
+
+  units = []
+  cur = []
+  pending = []
+  rest.each do |l|
+    if l =~ /^\s*(\/\/|\/\*|\*)/ || l.strip.empty? || l =~ /^\s*@\w+/
+      # comments, blanks and standalone attribute lines wait for their decl
+      pending << l
+    elsif l =~ boundary_re || l =~ /^#if/
+      units << cur unless cur.empty?
+      cur = pending + [l]
+      pending = []
+    else
+      cur.concat(pending)
+      pending = []
+      cur << l
+    end
+  end
+  units << cur unless cur.empty?
+
+  # keep #if/#endif pairs together: merge while the last unit is unbalanced
+  merged = []
+  units.each do |u|
+    if !merged.empty? && unbalanced?(merged.last)
+      merged.last.concat(u)
+    else
+      merged << u
+    end
+  end
+
+  chunks = []
+  cur = []
+  merged.each do |u|
+    if !cur.empty? && cur.length + u.length > max_lines
+      chunks << cur
+      cur = []
+    end
+    cur.concat(u)
+  end
+  chunks << cur unless cur.empty?
+
+  name_re = /(?:struct|enum|class|actor|protocol|extension|func|typealias)\s+([A-Za-z_]\w*)/
+  chunks = chunks.map do |c|
+    first = c.find { |l| l =~ boundary_re }
+    decl = first && first[name_re, 1]
+    body = decl ? ["// MARK: - #{decl}"] + c : c
+    { title: decl || 'Part', lines: body }
+  end
+  [imports, chunks]
 end
-marks.each_with_index do |mi, k|
-  mend = (marks[k + 1] || lines.length) - 1
-  chunks << { title: lines[mi][mark_re, 1], lines: lines[mi..mend] }
-end
+
+imports, chunks = BY_DECLS ? split_by_decls(lines, base, MAX_LINES) : split_by_marks(lines, base)
 
 # ── 2. Refuse unbalanced #if sections ────────────────────────────────────────
 chunks.each do |c|
@@ -76,7 +151,7 @@ end
 # ── 3. File names ────────────────────────────────────────────────────────────
 def section_file_name(title)
   parts = title.gsub(/[^A-Za-z0-9 ]/, ' ').split
-  parts.map { |p| p =~ /\A[A-Z0-9]+\z/ ? p : p.capitalize }.join + '.swift'
+  parts.map { |p| p =~ /\A[A-Z0-9]+\z/ ? p : p.sub(/\A[a-z]/, &:upcase) }.join + '.swift'
 end
 
 used = {}

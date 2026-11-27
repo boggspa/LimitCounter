@@ -55,7 +55,7 @@ suite__codex_session_usage() {
 }
 
 suite__codex_telemetry() {
-  SOURCES=("${TS_CORE[@]}" App/Providers/CodexTelemetryProviderClient.swift Tests/CodexTelemetryTokenTests.swift)
+  SOURCES=("${TS_CORE[@]}" App/Providers/CodexTelemetryProviderClient/*.swift Tests/CodexTelemetryTokenTests.swift)
   FRAMEWORKS=("${TS_CORE_FW[@]}")
   LIBS=("${TS_SQLITE[@]}")
 }

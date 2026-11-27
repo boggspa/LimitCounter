@@ -92,8 +92,11 @@ Additional god files already split with `scripts/refactor/split_swift_file.rb`
 `App/Providers/GeminiProviderClient.swift` → `App/Providers/GeminiProviderClient/`
 (4 files), `App/Views/CursorSessionImportView.swift` → `App/Views/CursorSessionImportView/`
 (9 files), `Shared/Models/QuotaResetDetector.swift` → `Shared/Models/QuotaResetDetector/`
-(3 files). The script now also handles transitive exposure (a promoted decl
-whose signature/body uses a private type promotes that type too).
+(3 files), and via `--by-decls` (top-level-declaration chunks for files without
+MARKs): `App/Providers/CodexTelemetryProviderClient.swift` (2 files),
+`App/CloudKitSync.swift` (2), `App/SyncCoordinator.swift` (2). The script handles
+pre-MARK preambles, overloads, private extensions, standalone attribute lines,
+and transitive private-type exposure.
 
 Rule of thumb for new work: add a file in the right module, register its test
 suite, claim your paths, gate your builds. Do not grow any file past ~800
