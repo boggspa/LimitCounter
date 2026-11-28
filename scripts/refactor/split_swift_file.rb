@@ -172,9 +172,15 @@ def section_file_name(title)
 end
 
 used = {}
+# Xcode requires unique file basenames per target: never reuse a name that
+# already exists elsewhere in the module sources — prefix with the base name.
+taken = Dir.glob(File.join(REPO_ROOT, '{App,Shared,Widget,CodexUsageKit/Sources}/**/*.swift'))
+           .map { |f| File.basename(f) }
+taken.delete(File.basename(abs))
 chunks.each do |c|
   next if c[:file] # preamble chunk already named
   name = section_file_name(c[:title])
+  name = "#{base}_#{name}" if taken.include?(name)
   if used[name]
     used[name] += 1
     name = "#{name.sub(/\.swift\z/, '')}#{used[name]}.swift"

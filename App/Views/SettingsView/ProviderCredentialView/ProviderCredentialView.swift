@@ -9,6 +9,7 @@ import UIKit
 
 // MARK: - ProviderCredentialView
 
+// MARK: - ProviderCredentialView
 struct ProviderCredentialView: View {
     /// Which account this form edits. The primary account's key is the
     /// provider itself, which is what every pre-account caller passes.

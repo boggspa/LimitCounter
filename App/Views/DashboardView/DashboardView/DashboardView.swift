@@ -7,6 +7,7 @@ import Photos
 #endif
 
 // MARK: - DashboardView
+// MARK: - DashboardView
 struct DashboardView: View {
     @EnvironmentObject private var appState: AppStateStore
     @StateObject private var visibilityStore = ProviderVisibilityStore.shared

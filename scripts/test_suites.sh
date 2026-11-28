@@ -11,17 +11,17 @@
 
 # Shared building blocks (keep in sync with the app target's sources).
 TS_CORE=(
-  Shared/Models/QuotaModels/*.swift
-  Shared/Storage/QuotaSnapshotStore/*.swift
+  Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
+  Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift
   Shared/Storage/TelemetryParseCache.swift
   App/Keychain/KeychainService.swift
-  App/Providers/ProviderClient/*.swift
+  App/Providers/ProviderClient/*.swift App/Providers/ProviderClient/*/*.swift
 )
 TS_CORE_FW=(Security AppKit UniformTypeIdentifiers)
 TS_WEB_FW=(Security AppKit WebKit UniformTypeIdentifiers)
 TS_SQLITE=(-lsqlite3)
 TS_MODEL_USAGE=(
-  Shared/Models/QuotaModels/*.swift
+  Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
   Shared/Models/ModelUsageAnalytics.swift
   Shared/Models/ModelRateCatalog.swift
   Shared/Storage/ModelUsageLedger.swift
@@ -33,7 +33,7 @@ TS_MODEL_USAGE=(
 
 suite__additional_provider() {
   FLAGS=(-enable-testing)
-  SOURCES=("${TS_CORE[@]}" App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients/*.swift Tests/AdditionalProviderUsageTests.swift)
+  SOURCES=("${TS_CORE[@]}" App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients/*.swift App/Providers/SpendProviderClients/*/*.swift Tests/AdditionalProviderUsageTests.swift)
   FRAMEWORKS=("${TS_WEB_FW[@]}")
   LIBS=("${TS_SQLITE[@]}")
 }
@@ -45,7 +45,7 @@ suite__claude_usage() {
 }
 
 suite__cloud_snapshot() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/CloudSnapshotPayloadTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift Tests/CloudSnapshotPayloadTests.swift)
 }
 
 suite__codex_session_usage() {
@@ -55,7 +55,7 @@ suite__codex_session_usage() {
 }
 
 suite__codex_telemetry() {
-  SOURCES=("${TS_CORE[@]}" App/Providers/CodexTelemetryProviderClient/*.swift Tests/CodexTelemetryTokenTests.swift)
+  SOURCES=("${TS_CORE[@]}" App/Providers/CodexTelemetryProviderClient/*.swift App/Providers/CodexTelemetryProviderClient/*/*.swift Tests/CodexTelemetryTokenTests.swift)
   FRAMEWORKS=("${TS_CORE_FW[@]}")
   LIBS=("${TS_SQLITE[@]}")
 }
@@ -67,7 +67,7 @@ suite__cursor() {
 }
 
 suite__gemini_summary() {
-  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient/*.swift Tests/GeminiSummaryWindowTests.swift)
+  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient/*.swift App/Providers/GeminiProviderClient/*/*.swift Tests/GeminiSummaryWindowTests.swift)
   LIBS=("${TS_SQLITE[@]}")
 }
 
@@ -96,9 +96,9 @@ pre__local_notification_delivery() {
 
 suite__local_notification_delivery() {
   SOURCES=(
-    Shared/Models/QuotaModels/*.swift
+    Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
     Shared/Models/CloudAlertPayload.swift
-    Shared/Storage/QuotaSnapshotStore/*.swift
+    Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift
     Shared/Storage/TelemetryParseCache.swift
     Shared/Notifications/AlertNotificationContent.swift
     App/MacLocalNotificationPublisher.swift
@@ -108,12 +108,12 @@ suite__local_notification_delivery() {
 }
 
 suite__meter_order() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/MeterOrderTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift Tests/MeterOrderTests.swift)
 }
 
 suite__minimax() {
   FLAGS=(-enable-testing)
-  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient/*.swift App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients/*.swift App/Providers/ProviderSetupPolicy.swift App/Providers/MiniMaxProviderClient.swift Tests/MiniMaxUsageTests.swift)
+  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient/*.swift App/Providers/GeminiProviderClient/*/*.swift App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients/*.swift App/Providers/SpendProviderClients/*/*.swift App/Providers/ProviderSetupPolicy.swift App/Providers/MiniMaxProviderClient.swift Tests/MiniMaxUsageTests.swift)
   FRAMEWORKS=("${TS_WEB_FW[@]}")
   LIBS=("${TS_SQLITE[@]}")
 }
@@ -137,22 +137,22 @@ suite__ollama() {
 }
 
 suite__pinned_panel() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/PinnedPanelStoreTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift Tests/PinnedPanelStoreTests.swift)
 }
 
 suite__provider_account() {
   FLAGS=(-enable-testing)
   SOURCES=(
-    Shared/Models/QuotaModels/*.swift
+    Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
     Shared/Models/CloudAlertPayload.swift
-    Shared/Models/QuotaResetDetector/*.swift
-    Shared/Storage/QuotaSnapshotStore/*.swift
+    Shared/Models/QuotaResetDetector/*.swift Shared/Models/QuotaResetDetector/*/*.swift
+    Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift
     Shared/Storage/TelemetryParseCache.swift
     App/Keychain/KeychainService.swift
-    App/Providers/ProviderClient/*.swift
-    App/Providers/GeminiProviderClient/*.swift
+    App/Providers/ProviderClient/*.swift App/Providers/ProviderClient/*/*.swift
+    App/Providers/GeminiProviderClient/*.swift App/Providers/GeminiProviderClient/*/*.swift
     App/Providers/AntigravityProviderClient.swift
-    App/Providers/SpendProviderClients/*.swift
+    App/Providers/SpendProviderClients/*.swift App/Providers/SpendProviderClients/*/*.swift
     App/Providers/ProviderSetupPolicy.swift
     Tests/ProviderAccountTests.swift
   )
@@ -161,33 +161,33 @@ suite__provider_account() {
 }
 
 suite__provider_card_order() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/ProviderCardOrderTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift Tests/ProviderCardOrderTests.swift)
 }
 
 suite__provider_hub_usage() {
   FLAGS=(-default-isolation MainActor)
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/ModelUsageAnalytics.swift Shared/Models/ModelRateCatalog.swift App/Providers/ProviderHubUsageReader.swift Tests/ProviderHubUsageTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/ModelUsageAnalytics.swift Shared/Models/ModelRateCatalog.swift App/Providers/ProviderHubUsageReader.swift Tests/ProviderHubUsageTests.swift)
 }
 
 suite__provider_setup() {
   FLAGS=(-enable-testing)
-  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient/*.swift App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients/*.swift App/Providers/ProviderSetupPolicy.swift Tests/ProviderSetupPolicyTests.swift)
+  SOURCES=("${TS_CORE[@]}" App/Providers/GeminiProviderClient/*.swift App/Providers/GeminiProviderClient/*/*.swift App/Providers/AntigravityProviderClient.swift App/Providers/SpendProviderClients/*.swift App/Providers/SpendProviderClients/*/*.swift App/Providers/ProviderSetupPolicy.swift Tests/ProviderSetupPolicyTests.swift)
   FRAMEWORKS=("${TS_WEB_FW[@]}")
   LIBS=("${TS_SQLITE[@]}")
 }
 
 suite__quota_pace() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Tests/QuotaPaceTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Tests/QuotaPaceTests.swift)
 }
 
 suite__quota_period_grouping() {
   FLAGS=(-enable-testing)
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Tests/QuotaPeriodGroupingTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift Tests/QuotaPeriodGroupingTests.swift)
   FRAMEWORKS=(AppKit)
 }
 
 suite__quota_reset_detector() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/CloudAlertPayload.swift Shared/Models/QuotaResetDetector/*.swift Tests/QuotaResetDetectorTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/CloudAlertPayload.swift Shared/Models/QuotaResetDetector/*.swift Shared/Models/QuotaResetDetector/*/*.swift Tests/QuotaResetDetectorTests.swift)
 }
 
 suite__quota_signal_merge() {
@@ -204,33 +204,33 @@ suite__sign_in_browser() {
 }
 
 suite__storage_cache() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/TelemetryParseCache.swift Tests/StorageCacheTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift Shared/Storage/TelemetryParseCache.swift Tests/StorageCacheTests.swift)
 }
 
 suite__usage_alert_builder() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/CloudAlertPayload.swift Tests/UsageAlertBuilderTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/CloudAlertPayload.swift Tests/UsageAlertBuilderTests.swift)
 }
 
 suite__widget_account_parity() {
   FLAGS=(-D WIDGET_ACCOUNT_PARITY_TESTS -target "$(uname -m)-apple-macosx26.0")
   SOURCES=(
-    Shared/Models/QuotaModels/*.swift
+    Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
     Shared/Models/MockData.swift
     Shared/Models/ModelRateCatalog.swift
     Shared/Models/ModelUsageAnalytics.swift
-    Shared/Storage/QuotaSnapshotStore/*.swift
+    Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift
     Shared/Storage/ModelUsageLedger.swift
     Shared/Views/GlassChrome.swift
-    Shared/Views/QuotaCardView/*.swift
+    Shared/Views/QuotaCardView/*.swift Shared/Views/QuotaCardView/*/*.swift
     Shared/Views/LLMActivityHeatmapView.swift
-    Widget/QuotaTimelineProvider/*.swift
+    Widget/QuotaTimelineProvider/*.swift Widget/QuotaTimelineProvider/*/*.swift
     Tests/WidgetAccountParityTests.swift
   )
 }
 
 suite__widget_asset() {
   FLAGS=(-enable-testing)
-  SOURCES=(Shared/Models/QuotaModels/*.swift Tests/WidgetAssetCatalogTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Tests/WidgetAssetCatalogTests.swift)
   FRAMEWORKS=(AppKit)
   RUN_ARGS_FROM_ROOT=1
 }

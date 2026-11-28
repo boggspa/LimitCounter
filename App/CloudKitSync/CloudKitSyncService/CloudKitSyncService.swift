@@ -7,6 +7,7 @@ import UserNotifications
 
 // MARK: - CloudKitSyncService
 
+// MARK: - CloudKitSyncService
 @MainActor
 final class CloudKitSyncService {
     static let shared = CloudKitSyncService()

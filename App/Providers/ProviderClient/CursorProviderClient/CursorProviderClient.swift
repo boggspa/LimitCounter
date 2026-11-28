@@ -13,19 +13,7 @@ import Darwin
 /// Reads a Cursor web session cookie or local state token and fetches usage.
 /// The unified subscription has its own card; legacy Cursor and Grok keep
 /// their identities and credentials. All reads use the connected Cursor seat.
-public struct XSubscriptionProviderClient: ProviderClient {
-    public let providerID: ProviderID = .x
-    private let client: CursorProviderClient
-
-    public init(session: URLSession = .shared) {
-        client = CursorProviderClient(session: session, providerID: .x)
-    }
-
-    public func fetchSnapshot(credentials: ProviderCredential?) async throws -> QuotaSnapshot {
-        guard credentials != nil else { throw ProviderFetchError.notConfigured }
-        return try await client.fetchSnapshot(credentials: credentials)
-    }
-}
+// MARK: - CursorProviderClient
 
 public struct CursorProviderClient: ProviderClient {
     public let providerID: ProviderID
@@ -39,7 +27,7 @@ public struct CursorProviderClient: ProviderClient {
         self.providerID = .cursor
     }
 
-    fileprivate init(session: URLSession, providerID: ProviderID) {
+    init(session: URLSession, providerID: ProviderID) {
         self.session = session
         self.providerID = providerID
     }
@@ -1112,4 +1100,3 @@ public struct CursorProviderClient: ProviderClient {
         }
     }
 }
-

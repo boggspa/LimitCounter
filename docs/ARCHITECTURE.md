@@ -87,21 +87,28 @@ Work down this list top-first; each item is independently verifiable with
 | 9 | Agent-collaboration infra | — | no claims/gates/hooks | DONE: `scripts/agent/claim.sh`, `scripts/agent/gate.sh`, `hooks/`, `docs/agent-doctrine/AGENT_WORKFLOW.md` |
 
 Additional god files already split with `scripts/refactor/split_swift_file.rb`
-(all verified: both targets build green + affected suites pass):
-`Shared/Views/QuotaCardView.swift` → `Shared/Views/QuotaCardView/` (8 files),
-`App/Providers/GeminiProviderClient.swift` → `App/Providers/GeminiProviderClient/`
-(4 files), `App/Views/CursorSessionImportView.swift` → `App/Views/CursorSessionImportView/`
-(9 files), `Shared/Models/QuotaResetDetector.swift` → `Shared/Models/QuotaResetDetector/`
-(3 files), and via `--by-decls` (top-level-declaration chunks for files without
-MARKs): `App/Providers/CodexTelemetryProviderClient.swift` (2 files),
-`App/CloudKitSync.swift` (2), `App/SyncCoordinator.swift` (2),
-`App/MenuBarController.swift` (whole-file `#if os(macOS)` wrapper is peeled and
-re-wrapped per chunk), `Shared/Storage/QuotaSnapshotStore.swift` (2),
-`App/Views/ProviderDetailView.swift` (2), `App/Views/SettingsView.swift` (4),
-`App/Views/DashboardView.swift` (4). The splitter only breaks at top-level
-declarations (brace-depth aware), keeps `#if/#endif` pairs together, handles
-pre-MARK preambles, overloads, private extensions, standalone attribute lines,
-and transitive private-type exposure.
+(all verified: both targets build green + all suites pass): MARK-mode splits of
+`Shared/Views/QuotaCardView.swift` (8 files),
+`App/Providers/GeminiProviderClient.swift` (4),
+`App/Views/CursorSessionImportView.swift` (9),
+`Shared/Models/QuotaResetDetector.swift` (3); `--by-decls` splits (top-level
+declaration chunks, ≤800 lines each, named after the first decl) of
+`App/Providers/CodexTelemetryProviderClient.swift`, `App/CloudKitSync.swift`,
+`App/SyncCoordinator.swift`, `App/MenuBarController.swift` (whole-file
+`#if os(macOS)` wrapper is peeled and re-wrapped per chunk),
+`Shared/Storage/QuotaSnapshotStore.swift`, `App/Views/ProviderDetailView.swift`,
+`App/Views/SettingsView.swift`, `App/Views/DashboardView.swift`, plus a second
+pass over every remaining file >800 lines (18 files). The splitter only breaks
+at top-level declarations (brace-depth aware), keeps `#if/#endif` pairs
+together, avoids basename collisions with existing files, handles pre-MARK
+preambles, overloads, private extensions, standalone attribute lines, and
+transitive private-type exposure. Test registry globs are two levels deep
+(`Dir/*.swift Dir/*/*.swift`); `run_tests.sh` sets `nullglob`.
+
+Remaining >800-line files are single cohesive types (e.g.
+`ProviderClient/ClaudeOauthTokenManagement/…`, `Views/DashboardView/…`) —
+splitting those further means member-level extraction, i.e. real design work,
+not mechanical splitting.
 
 Rule of thumb for new work: add a file in the right module, register its test
 suite, claim your paths, gate your builds. Do not grow any file past ~800

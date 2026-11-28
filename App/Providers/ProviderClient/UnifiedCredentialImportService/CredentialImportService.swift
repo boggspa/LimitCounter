@@ -12,6 +12,7 @@ import Darwin
 
 /// Unified credential import service for all providers.
 /// Supports auto-detection of known credential files and manual file import.
+// MARK: - CredentialImportService
 public enum CredentialImportService {
 
     public struct ImportedCredential {
@@ -956,4 +957,3 @@ public enum CredentialImportService {
         return url
     }
 }
-

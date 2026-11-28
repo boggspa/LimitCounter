@@ -5,6 +5,7 @@ import SQLite3
 /// Reads local Codex telemetry and metadata.
 /// This is a no-API, user-controlled source.
 // MARK: - CodexTelemetryProviderClient
+// MARK: - CodexTelemetryProviderClient
 public struct CodexTelemetryProviderClient: ProviderClient {
     public let providerID: ProviderID = .codexTelemetry
 

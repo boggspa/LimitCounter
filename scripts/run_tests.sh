@@ -16,6 +16,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
+shopt -s nullglob # registry globs like Dir/*/*.swift must vanish when unmatched
 TEST_BIN_DIR="$ROOT_DIR/.build/test-bin"
 TEST_SRC_DIR="$ROOT_DIR/.build/test-src"
 

@@ -12,6 +12,7 @@ import Darwin
 
 /// Real adapter for OpenAI's official organization usage and project rate limit APIs.
 /// Requires an OpenAI admin API key plus a project ID entered by the user.
+// MARK: - OpenAIUsageProviderClient
 public struct OpenAIUsageProviderClient: ProviderClient {
     public let providerID: ProviderID = .openaiAPI
 
@@ -805,21 +806,3 @@ private struct OpenAICostBucket: Decodable {
         case results
     }
 }
-
-private struct OpenAICostResult: Decodable {
-    let amount: OpenAIMoneyAmount
-    let projectID: String?
-    let lineItem: String?
-
-    private enum CodingKeys: String, CodingKey {
-        case amount
-        case projectID = "project_id"
-        case lineItem = "line_item"
-    }
-}
-
-private struct OpenAIMoneyAmount: Decodable {
-    let value: Double
-    let currency: String?
-}
-
