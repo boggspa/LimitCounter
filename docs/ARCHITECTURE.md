@@ -109,7 +109,7 @@ Remaining >800-line files are single cohesive types (e.g.
 `ProviderClient/ClaudeOauthTokenManagement/…`, `Views/DashboardView/…`) —
 splitting those further means member-level extraction, i.e. real design work,
 not mechanical splitting. DONE via `extract_members.rb` / `extract_toplevel.rb`
-(see backlog item 5): no source file exceeds ~730 lines anymore. The 700–800
+(see backlog item 5): no source file exceeds 672 lines anymore. The 700–800
 tier was then also split (SettingsView, ModelUsageDashboardView, MenuBar views,
 SyncCoordinator support types, GlassChrome, SpendProviderCredentialField's
 Mistral types, TokenPlan*, KimiProviderClient, DevinLocalStateReader,
