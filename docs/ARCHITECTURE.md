@@ -160,7 +160,15 @@ the 330–432 tier is now split too (DevinProviderClient+SnapshotAssembly's
 ChatGPTDesktopLocalStateReader's +Metadata with `fileManager` promoted from
 private, KimiUsageNormalizer's +Windows/+Names, ProviderCredentialView
 +CredentialActions' +Import/+MuseCli, QuotaResetDetector's nested types into
-+Types via boundary-sliced member extraction);
++Types via boundary-sliced member extraction); the 330–392 tier is now split
+too (GrokCLIUsageAccess's GrokTerminalQueryState/GrokTerminalProbe/
+ProviderClientProtocols, CodexAccountIdentity's 7 per-type files,
+ModelRateCatalog's ModelPricingStatus/ModelRate/ModelCostRange,
+WebBillingReading's MetaWebBillingRefresh/WebBillingClient/MistralWebReadingCache,
+TokenPlanSnapshot's TokenPlanResetAvailabilityReader/TokenPlanParsing,
+ClaudeOAuthRefreshClient's TokenResolution/TokenManager/AccountContext;
+`test_suites.sh` now globs `Shared/Models/ModelRate*.swift` +
+ModelCostRange/ModelPricingStatus instead of naming ModelRateCatalog.swift);
 `test_suites.sh` globs `Shared/Models/ModelUsage*.swift`, `App/Providers/Antigravity*.swift`
 and `App/Providers/ProviderSetupPolicy*.swift` so splits can't drop files from a
 suite). `test_suites.sh` now

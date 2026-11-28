@@ -23,7 +23,7 @@ TS_SQLITE=(-lsqlite3)
 TS_MODEL_USAGE=(
   Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
   Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift
-  Shared/Models/ModelRateCatalog.swift
+  Shared/Models/ModelRate*.swift Shared/Models/ModelCostRange.swift Shared/Models/ModelPricingStatus.swift
   Shared/Storage/ModelUsageLedger.swift
   App/Providers/ModelUsageLog*.swift
   App/Providers/ProviderHubUsageReader.swift
@@ -166,7 +166,7 @@ suite__provider_card_order() {
 
 suite__provider_hub_usage() {
   FLAGS=(-default-isolation MainActor)
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift Shared/Models/ModelRateCatalog.swift App/Providers/ProviderHubUsageReader.swift Tests/ProviderHubUsageTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift Shared/Models/ModelRate*.swift Shared/Models/ModelCostRange.swift Shared/Models/ModelPricingStatus.swift App/Providers/ProviderHubUsageReader.swift Tests/ProviderHubUsageTests.swift)
 }
 
 suite__provider_setup() {
@@ -216,7 +216,7 @@ suite__widget_account_parity() {
   SOURCES=(
     Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
     Shared/Models/MockData.swift
-    Shared/Models/ModelRateCatalog.swift
+    Shared/Models/ModelRate*.swift Shared/Models/ModelCostRange.swift Shared/Models/ModelPricingStatus.swift
     Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift
     Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift
     Shared/Storage/ModelUsageLedger.swift
