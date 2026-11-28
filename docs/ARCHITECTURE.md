@@ -110,7 +110,11 @@ Remaining >800-line files are single cohesive types (e.g.
 splitting those further means member-level extraction, i.e. real design work,
 not mechanical splitting. DONE via `extract_members.rb` / `extract_toplevel.rb`
 (see backlog item 5): no source file exceeds 604 lines anymore (the largest is
-now a single SwiftUI view body, `ProviderCredentialView+StandardConfigBody.swift`).
+a single SwiftUI view body, `ProviderCredentialView+StandardConfigBody.swift`);
+the 450–604 tier is being split now (MuseSubscriptionWebReading's cache/page-reader,
+CloudAlertPayload's kind/publication/builder, Ollama's parser extension,
+CredentialImportService's detection/import/Devin extensions, TelemetryParseCache's
+types/disk extensions).
 The 700–800
 tier was then also split (SettingsView, ModelUsageDashboardView, MenuBar views,
 SyncCoordinator support types, GlassChrome, SpendProviderCredentialField's

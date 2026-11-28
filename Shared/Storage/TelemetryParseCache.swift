@@ -27,12 +27,12 @@ import Foundation
 public final class TelemetryParseCache: @unchecked Sendable {
     /// v2: Codex records require usage or recognised task activity; metadata and
     /// repeated token-count notifications no longer produce activity markers.
-    private static let formatVersion = 2
+    static let formatVersion = 2
 
     /// The appendable line layout. It lives in its own file so an older build
     /// running alongside (a debug build next to the installed one) keeps its
     /// own whole-file cache instead of discarding this one on every refresh.
-    private static let layoutVersion = 2
+    static let layoutVersion = 2
 
     /// The app's cache, in its App Group container. An unbundled process —
     /// one of the swiftc test runners — gets a private temporary directory
@@ -54,94 +54,32 @@ public final class TelemetryParseCache: @unchecked Sendable {
         )
     }()
 
-    private static let tab: UInt8 = 0x09
-    private static let newline: UInt8 = 0x0A
+    static let tab: UInt8 = 0x09
+    static let newline: UInt8 = 0x0A
 
-    private struct Key: Hashable {
-        let provider: String
-        let path: String
-    }
-
-    private struct FileHeader: Codable {
-        let version: Int
-        let layout: Int?
-    }
-
-    /// The part of a line before the tab. A tombstone has no tab and no
-    /// identity: it records that the file's entry was evicted.
-    private struct LineIdentity: Codable {
-        let provider: String
-        let path: String
-        let modifiedAt: Double?
-        let size: Int?
-
-        enum CodingKeys: String, CodingKey {
-            case provider = "p"
-            case path = "f"
-            case modifiedAt = "m"
-            case size = "s"
-        }
-    }
-
-    /// One line of the whole-file layout that preceded layout 2.
-    private struct LegacyEntry: Decodable {
-        let provider: String
-        let path: String
-        let modifiedAt: Double
-        let size: Int
-        let payload: Data
-
-        enum CodingKeys: String, CodingKey {
-            case provider = "p"
-            case path = "f"
-            case modifiedAt = "m"
-            case size = "s"
-            case payload = "d"
-        }
-    }
-
-    private struct Entry {
-        let modifiedAt: Double
-        let size: Int
-        /// The encoded identity, kept so neither an append nor a rewrite
-        /// re-encodes anything.
-        let identity: Data
-        /// The records as JSON, exactly as written after the tab.
-        let payload: Data
-        /// The decoded records, filled on first lookup.
-        var decoded: Any?
-
-        var lineByteCount: Int { identity.count + payload.count + 2 }
-
-        func matches(modifiedAt: Date, size: Int) -> Bool {
-            self.size == size && abs(self.modifiedAt - modifiedAt.timeIntervalSince1970) < 0.000_001
-        }
-    }
-
-    private let filename: String
-    private let legacyFilename: String?
-    private let directoryOverride: URL?
+    let filename: String
+    let legacyFilename: String?
+    let directoryOverride: URL?
     /// Superseded lines may grow the file by this much, or by its live size
     /// when that is larger, before `persist()` rewrites it compactly.
-    private let minimumCompactionSlack: Int
+    let minimumCompactionSlack: Int
     private let lock = NSLock()
-    private var entries: [Key: Entry] = [:]
-    private var loaded = false
+    var entries: [Key: Entry] = [:]
+    var loaded = false
     /// Files stored or evicted since the file on disk last reflected them.
-    private var unsavedKeys: Set<Key> = []
+    var unsavedKeys: Set<Key> = []
     /// The file on disk is in the current layout and still exactly as this
     /// cache last left it, so changes can be appended to it.
-    private var appendable = false
+    var appendable = false
     /// Rewrite at the next persist even with nothing unsaved: the file is
     /// legacy, torn, or mostly superseded lines.
-    private var wantsRewrite = false
+    var wantsRewrite = false
     /// Entries were imported from the legacy file, which goes once the
     /// current file has been written.
-    private var importedLegacyFile = false
+    var importedLegacyFile = false
+    var liveByteCount = 0
     /// Size of the file as this cache last left it.
-    private var fileByteCount = 0
-    /// Size of the entry lines a rewrite would produce.
-    private var liveByteCount = 0
+    var fileByteCount = 0
 
     public init(
         filename: String,
@@ -304,242 +242,4 @@ public final class TelemetryParseCache: @unchecked Sendable {
 
     // MARK: - Disk
 
-    private static func encodedIdentity(
-        provider: String,
-        path: String,
-        modifiedAt: Double?,
-        size: Int?
-    ) -> Data? {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.withoutEscapingSlashes]
-        return try? encoder.encode(
-            LineIdentity(provider: provider, path: path, modifiedAt: modifiedAt, size: size)
-        )
-    }
-
-    private func removeLocked(_ key: Key) {
-        guard let entry = entries.removeValue(forKey: key) else { return }
-        liveByteCount -= entry.lineByteCount
-        unsavedKeys.insert(key)
-    }
-
-    private func appendLine(for entry: Entry, to data: inout Data) {
-        data.append(entry.identity)
-        data.append(Self.tab)
-        data.append(entry.payload)
-        data.append(Self.newline)
-    }
-
-    /// Appends with `O_APPEND`, so a write can never land on top of another
-    /// writer's line, only after it.
-    private func append(_ data: Data, to url: URL) -> Bool {
-        let descriptor = open(url.path, O_WRONLY | O_APPEND)
-        guard descriptor >= 0 else { return false }
-        defer { close(descriptor) }
-        let complete = data.withUnsafeBytes { buffer -> Bool in
-            guard var next = buffer.baseAddress else { return true }
-            var remaining = buffer.count
-            while remaining > 0 {
-                let written = write(descriptor, next, remaining)
-                if written < 0, errno == EINTR { continue }
-                guard written > 0 else { return false }
-                next += written
-                remaining -= written
-            }
-            return true
-        }
-        // A partial append leaves a torn line; only a rewrite recovers.
-        if !complete { appendable = false }
-        return complete
-    }
-
-    private func rewrite(to url: URL) {
-        var data = Data(capacity: max(0, liveByteCount) + 64)
-        if let header = try? JSONEncoder().encode(
-            FileHeader(version: Self.formatVersion, layout: Self.layoutVersion)
-        ) {
-            data.append(header)
-            data.append(Self.newline)
-        }
-        for entry in entries.values {
-            appendLine(for: entry, to: &data)
-        }
-
-        let manager = FileManager.default
-        try? manager.createDirectory(
-            at: url.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        do {
-            try data.write(to: url, options: .atomic)
-            fileByteCount = data.count
-            appendable = true
-            if importedLegacyFile, let legacyURL = cacheFileURL(named: legacyFilename) {
-                try? manager.removeItem(at: legacyURL)
-                importedLegacyFile = false
-            }
-        } catch {
-            appendable = false
-        }
-        // Like a failed append, a failed write is not retried until something
-        // else changes, so a full disk cannot turn every refresh into a rewrite.
-        unsavedKeys.removeAll()
-        wantsRewrite = false
-    }
-
-    private func fileByteCount(at url: URL) -> Int? {
-        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue
-    }
-
-    private func loadIfNeededLocked() {
-        guard !loaded else { return }
-        loaded = true
-
-        if let url = cacheFileURL(),
-           let data = try? Data(contentsOf: url, options: .mappedIfSafe) {
-            load(data)
-        } else if let legacyURL = cacheFileURL(named: legacyFilename),
-                  let data = try? Data(contentsOf: legacyURL, options: .mappedIfSafe) {
-            load(data)
-            importedLegacyFile = true
-            wantsRewrite = !entries.isEmpty
-        }
-    }
-
-    private func load(_ data: Data) {
-        let lines = lineRanges(in: data)
-        guard let headerRange = lines.first,
-              let header = try? JSONDecoder().decode(FileHeader.self, from: data[headerRange]),
-              // A cache written by a previous parser is discarded wholesale.
-              header.version == Self.formatVersion else {
-            return
-        }
-
-        let decoder = JSONDecoder()
-        let isLegacyLayout = header.layout == nil
-        // A crash mid-append leaves the last line torn: skip it, and never
-        // append after it.
-        let isTorn = data.last != Self.newline
-        if isTorn { wantsRewrite = true }
-        for range in lines.dropFirst().dropLast(isTorn ? 1 : 0) {
-            let line = data[range]
-            guard !line.isEmpty else { continue }
-            if isLegacyLayout {
-                guard let legacy = try? decoder.decode(LegacyEntry.self, from: line) else { continue }
-                insertLoadedEntry(
-                    key: Key(provider: legacy.provider, path: legacy.path),
-                    modifiedAt: legacy.modifiedAt,
-                    size: legacy.size,
-                    payload: legacy.payload
-                )
-                continue
-            }
-
-            let tabIndex = line.firstIndex(of: Self.tab)
-            guard let identity = try? decoder.decode(
-                LineIdentity.self,
-                from: line[line.startIndex..<(tabIndex ?? line.endIndex)]
-            ) else {
-                wantsRewrite = true
-                continue
-            }
-            let key = Key(provider: identity.provider, path: identity.path)
-            guard let tabIndex, let modifiedAt = identity.modifiedAt, let size = identity.size else {
-                // A tombstone: a later line evicted this file's entry.
-                if let evicted = entries.removeValue(forKey: key) {
-                    liveByteCount -= evicted.lineByteCount
-                }
-                continue
-            }
-            insertLoadedEntry(
-                key: key,
-                modifiedAt: modifiedAt,
-                size: size,
-                identity: Data(line[line.startIndex..<tabIndex]),
-                payload: Data(line[line.index(after: tabIndex)...])
-            )
-        }
-
-        if isLegacyLayout {
-            wantsRewrite = !entries.isEmpty
-            return
-        }
-        fileByteCount = data.count
-        appendable = !wantsRewrite
-        if data.count - liveByteCount > max(liveByteCount, minimumCompactionSlack) {
-            wantsRewrite = true
-        }
-    }
-
-    private func insertLoadedEntry(
-        key: Key,
-        modifiedAt: Double,
-        size: Int,
-        identity: Data? = nil,
-        payload: Data
-    ) {
-        guard let identityData = identity ?? Self.encodedIdentity(
-            provider: key.provider,
-            path: key.path,
-            modifiedAt: modifiedAt,
-            size: size
-        ) else { return }
-        if let previous = entries[key] {
-            liveByteCount -= previous.lineByteCount
-        }
-        let entry = Entry(
-            modifiedAt: modifiedAt,
-            size: size,
-            identity: identityData,
-            payload: payload,
-            decoded: nil
-        )
-        entries[key] = entry
-        liveByteCount += entry.lineByteCount
-    }
-
-    /// Byte ranges of the newline-separated lines, without their newlines. A
-    /// trailing newline does not produce an extra empty line.
-    private func lineRanges(in data: Data) -> [Range<Data.Index>] {
-        data.withUnsafeBytes { buffer in
-            guard let base = buffer.baseAddress else { return [] }
-            var ranges: [Range<Data.Index>] = []
-            var lineStart = 0
-            while lineStart < buffer.count {
-                let lineEnd = memchr(base + lineStart, Int32(Self.newline), buffer.count - lineStart)
-                    .map { base.distance(to: UnsafeRawPointer($0)) } ?? buffer.count
-                ranges.append((data.startIndex + lineStart)..<(data.startIndex + lineEnd))
-                lineStart = lineEnd + 1
-            }
-            return ranges
-        }
-    }
-
-    private func cacheFileURL() -> URL? {
-        cacheFileURL(named: filename)
-    }
-
-    private func cacheFileURL(named name: String?) -> URL? {
-        guard let name else { return nil }
-        if let directoryOverride {
-            return directoryOverride.appendingPathComponent(name)
-        }
-        let manager = FileManager.default
-        if let container = manager.containerURL(
-            forSecurityApplicationGroupIdentifier: UsageRefreshCadence.appGroupID
-        ) {
-            return container.appendingPathComponent(name)
-        }
-        guard let caches = try? manager.url(
-            for: .cachesDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        ) else {
-            return nil
-        }
-        return caches
-            .appendingPathComponent("LLMUsageCounter", isDirectory: true)
-            .appendingPathComponent(name)
-    }
 }
