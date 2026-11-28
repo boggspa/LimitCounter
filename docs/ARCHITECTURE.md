@@ -215,7 +215,13 @@ SelectQuotaTrioRowBuilder, ProviderSetupProviderPage's +Accounts/+Copy with
 +Internals with stored lets promoted from private, ModelUsageLogScanner's
 +Parsing, MistralVibeUsageReader's +Models/+Helpers,
 MistralVibeBudgetResolver's MistralAnchorWatermarkStore/+Legacy,
-TelemetryParseCache+Disk's +DiskIO/+DiskLoad). Note: the
+TelemetryParseCache+Disk's +DiskIO/+DiskLoad); the 235–287 tier is now split
+too (MistralWebSubscriptionClient+Parsing's +ParsingText,
+OpenAIUsageProviderClient+Fetching's +FetchingHelpers, MuseCliUsageParser's
++Helpers with `capture` promoted, GrokLocalBillingLogReader's +Models/+Parsing,
+KimiWebMembershipClient's +API with stored props promoted from private,
+CodexTelemetryProviderClient's +LocalScan with `supplementalEvents` promoted).
+Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
