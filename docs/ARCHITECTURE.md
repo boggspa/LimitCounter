@@ -155,6 +155,12 @@ tier is now split as well (QuotaSnapshot's +Derived, ProviderID's +Labels/
 +Accounts/+Rail with the stored `let accounts` and the `private(set)`-mutating
 addAccount/removeAccount/rescanDetectedCredentials/disable moved back into the
 type, MuseSubscriptionWebReading's MuseSubscriptionWebClient +Parsing/+ResetDates);
+the 330–432 tier is now split too (DevinProviderClient+SnapshotAssembly's
++Labelling/+Merging, ClaudeProviderClient+OAuth's +Fetching/+Quota/+Profile,
+ChatGPTDesktopLocalStateReader's +Metadata with `fileManager` promoted from
+private, KimiUsageNormalizer's +Windows/+Names, ProviderCredentialView
++CredentialActions' +Import/+MuseCli, QuotaResetDetector's nested types into
++Types via boundary-sliced member extraction);
 `test_suites.sh` globs `Shared/Models/ModelUsage*.swift`, `App/Providers/Antigravity*.swift`
 and `App/Providers/ProviderSetupPolicy*.swift` so splits can't drop files from a
 suite). `test_suites.sh` now

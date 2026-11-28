@@ -1,0 +1,249 @@
+import CryptoKit
+import Foundation
+import Security
+import LocalAuthentication
+import OSLog
+import SQLite3
+#if os(macOS)
+import Darwin
+#endif
+
+
+// MARK: - ChatGPTDesktopLocalStateReader
+
+extension ChatGPTDesktopLocalStateReader {
+
+    func loadMetadata(rootURL: URL) -> ChatGPTLocalMetadata {
+        var metadata = ChatGPTLocalMetadata()
+        metadata.accountID = discoverAccountID(in: rootURL)
+
+        var allConversationInfos: [ChatGPTConversationInfo] = []
+
+        if let conversationsRoot = firstMatchingDirectory(in: rootURL, prefix: "conversations-v3-") {
+            let infos = conversationInfos(in: conversationsRoot)
+            metadata.cachedConversationCount = infos.count
+            allConversationInfos.append(contentsOf: infos)
+        }
+
+        let projectDirectories = projectDirectories(in: rootURL)
+        metadata.projectCount = projectDirectories.count
+
+        for projectDirectory in projectDirectories {
+            guard let conversationsRoot = firstMatchingDirectory(in: projectDirectory, prefix: "conversations-v3-") else {
+                continue
+            }
+
+            let infos = conversationInfos(in: conversationsRoot)
+            metadata.projectConversationCount += infos.count
+            allConversationInfos.append(contentsOf: infos)
+        }
+
+        if let draftsRoot = firstMatchingDirectory(in: rootURL, prefix: "drafts-v2-") {
+            metadata.draftCount = dataFileCount(in: draftsRoot)
+        }
+
+        if let latestConversationDate = allConversationInfos.map(\.modificationDate).max() {
+            metadata.latestConversationDate = latestConversationDate
+        }
+
+        let now = Date()
+        let dayStart = now.addingTimeInterval(-24 * 60 * 60)
+        let weekStart = now.addingTimeInterval(-7 * 24 * 60 * 60)
+        let monthStart = now.addingTimeInterval(-30 * 24 * 60 * 60)
+
+        metadata.activeConversationCount24h = allConversationInfos.filter { $0.modificationDate >= dayStart }.count
+        metadata.activeConversationCount7d = allConversationInfos.filter { $0.modificationDate >= weekStart }.count
+        metadata.activeConversationCount30d = allConversationInfos.filter { $0.modificationDate >= monthStart }.count
+
+        metadata.events = allConversationInfos.filter { $0.modificationDate >= monthStart }.map {
+            UsageEvent(timestamp: $0.modificationDate, type: .activity)
+        }
+
+        loadPreferenceMetadata(rootURL: rootURL, into: &metadata)
+        return metadata
+    }
+    func discoverAccountID(in rootURL: URL) -> String? {
+        let prefixes = [
+            "conversations-v3-",
+            "drafts-v2-",
+            "models-",
+            "gizmos-",
+            "system-hints-"
+        ]
+
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return nil
+        }
+
+        for url in contents {
+            let name = url.lastPathComponent
+            for prefix in prefixes where name.hasPrefix(prefix) {
+                let suffix = String(name.dropFirst(prefix.count))
+                if !suffix.isEmpty {
+                    return suffix
+                }
+            }
+        }
+
+        return nil
+    }
+    func firstMatchingDirectory(in rootURL: URL, prefix: String) -> URL? {
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return nil
+        }
+
+        return contents.first { url in
+            guard let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory else {
+                return false
+            }
+            return isDirectory == true && url.lastPathComponent.hasPrefix(prefix)
+        }
+    }
+    func projectDirectories(in rootURL: URL) -> [URL] {
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+
+        return contents.filter { url in
+            guard let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory else {
+                return false
+            }
+            return isDirectory == true && url.lastPathComponent.hasPrefix("project-")
+        }
+    }
+    func conversationInfos(in rootURL: URL) -> [ChatGPTConversationInfo] {
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+
+        return contents.compactMap { url in
+            guard url.pathExtension.lowercased() == "data" else { return nil }
+            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey]),
+                  values.isRegularFile == true else {
+                return nil
+            }
+
+            return ChatGPTConversationInfo(
+                url: url,
+                modificationDate: values.contentModificationDate ?? .distantPast
+            )
+        }
+    }
+    func dataFileCount(in rootURL: URL) -> Int {
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return 0
+        }
+
+        return contents.filter { url in
+            guard url.pathExtension.lowercased() == "data" else { return false }
+            return (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        }.count
+    }
+    func loadPreferenceMetadata(rootURL: URL, into metadata: inout ChatGPTLocalMetadata) {
+        let libraryURL = rootURL.deletingLastPathComponent().deletingLastPathComponent()
+        let prefsURL = libraryURL.appendingPathComponent("Preferences/com.openai.chat.plist")
+        let statsigURL = libraryURL.appendingPathComponent("Preferences/com.openai.chat.StatsigService.plist")
+
+        if let statsig = propertyListDictionary(at: statsigURL) {
+            if let accountID = JSONValueParsing.nonEmptyString(statsig["accountID"]) {
+                metadata.accountID = metadata.accountID ?? accountID
+            }
+
+            if let planType = JSONValueParsing.nonEmptyString(statsig["planType"]) {
+                metadata.planName = chatGPTPlanName(from: planType)
+            }
+        }
+
+        guard let prefs = propertyListDictionary(at: prefsURL) else {
+            return
+        }
+
+        if metadata.accountID == nil {
+            metadata.accountID = accountIdentifier(fromPreferences: prefs)
+        }
+
+        if let accountID = metadata.accountID {
+            metadata.messageSendCount = integerValue(prefs["messageSendCount_\(accountID)"])
+            metadata.voiceSessionCount = integerValue(prefs["voiceTrainingPromptVoiceSessionCount_\(accountID)"])
+
+            if let settingsResponse = JSONValueParsing.nonEmptyString(prefs["lastAccountSettingsResponse_\(accountID)"]),
+               let json = jsonDictionary(from: settingsResponse),
+               let settings = json["settings"] as? [String: Any],
+               let lastUsedModelConfig = settings["lastUsedModelConfig"] as? [String: Any],
+               let slugs = lastUsedModelConfig["slugs"] as? [String: Any] {
+                metadata.lastSelectedModel = JSONValueParsing.nonEmptyString(slugs["macosApp"])
+                    ?? JSONValueParsing.nonEmptyString(slugs["default"])
+                    ?? metadata.lastSelectedModel
+            }
+        }
+
+        if let lastSelectedConversation = JSONValueParsing.nonEmptyString(prefs["lastSelectedConversation"]),
+           let json = jsonDictionary(from: lastSelectedConversation) {
+            metadata.lastSelectedModel = JSONValueParsing.nonEmptyString(json["modelSlug"]) ?? metadata.lastSelectedModel
+        }
+    }
+    func propertyListDictionary(at url: URL) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: url),
+              let value = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              let dict = value as? [String: Any] else {
+            return nil
+        }
+
+        return dict
+    }
+    func jsonDictionary(from string: String) -> [String: Any]? {
+        guard let data = string.data(using: .utf8),
+              let value = try? JSONSerialization.jsonObject(with: data),
+              let dict = value as? [String: Any] else {
+            return nil
+        }
+
+        return dict
+    }
+    func accountIdentifier(fromPreferences preferences: [String: Any]) -> String? {
+        for key in preferences.keys where key.hasPrefix("messageSendCount_") {
+            return String(key.dropFirst("messageSendCount_".count))
+        }
+        return nil
+    }
+    func integerValue(_ value: Any?) -> Int? {
+        if let intValue = value as? Int { return intValue }
+        if let number = value as? NSNumber { return number.intValue }
+        if let doubleValue = value as? Double { return Int(doubleValue) }
+        return nil
+    }
+    func chatGPTPlanName(from rawValue: String) -> String {
+        switch rawValue.lowercased() {
+        case "plus":
+            return "ChatGPT Plus"
+        case "pro":
+            return "ChatGPT Pro"
+        case "go":
+            return "ChatGPT Go"
+        case "free":
+            return "ChatGPT Free"
+        default:
+            return "ChatGPT \(rawValue.capitalized)"
+        }
+    }
+}
