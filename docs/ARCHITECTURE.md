@@ -168,7 +168,14 @@ WebBillingReading's MetaWebBillingRefresh/WebBillingClient/MistralWebReadingCach
 TokenPlanSnapshot's TokenPlanResetAvailabilityReader/TokenPlanParsing,
 ClaudeOAuthRefreshClient's TokenResolution/TokenManager/AccountContext;
 `test_suites.sh` now globs `Shared/Models/ModelRate*.swift` +
-ModelCostRange/ModelPricingStatus instead of naming ModelRateCatalog.swift);
+ModelCostRange/ModelPricingStatus instead of naming ModelRateCatalog.swift); the
+330–358 tier is now split too (CursorProviderClient+UsageParsing's +UsageHelpers
+and +LocalState's +LocalStateDB (moved members re-wrapped in `#if os(macOS)`),
+ModelUsageLedger's ModelUsageArchiveStore, CombinedCodexCard's RefreshHaloOverlay/
+SnapshotBalanceListView/SnapshotMetricViews, MockData's +MoreSnapshots,
+ProviderDetailView's +Sections with `accent`/`resetLedger` promoted from private;
+`test_suites.sh` now globs `Shared/Storage/ModelUsage*.swift` and
+`Shared/Models/MockData*.swift`);
 `test_suites.sh` globs `Shared/Models/ModelUsage*.swift`, `App/Providers/Antigravity*.swift`
 and `App/Providers/ProviderSetupPolicy*.swift` so splits can't drop files from a
 suite). `test_suites.sh` now

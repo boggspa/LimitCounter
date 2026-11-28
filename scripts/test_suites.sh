@@ -24,7 +24,7 @@ TS_MODEL_USAGE=(
   Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
   Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift
   Shared/Models/ModelRate*.swift Shared/Models/ModelCostRange.swift Shared/Models/ModelPricingStatus.swift
-  Shared/Storage/ModelUsageLedger.swift
+  Shared/Storage/ModelUsage*.swift
   App/Providers/ModelUsageLog*.swift
   App/Providers/ProviderHubUsageReader.swift
   App/Providers/ModelUsageProviderLogs.swift
@@ -215,11 +215,11 @@ suite__widget_account_parity() {
   FLAGS=(-D WIDGET_ACCOUNT_PARITY_TESTS -target "$(uname -m)-apple-macosx26.0")
   SOURCES=(
     Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
-    Shared/Models/MockData.swift
+    Shared/Models/MockData*.swift
     Shared/Models/ModelRate*.swift Shared/Models/ModelCostRange.swift Shared/Models/ModelPricingStatus.swift
     Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift
     Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift
-    Shared/Storage/ModelUsageLedger.swift
+    Shared/Storage/ModelUsage*.swift
     Shared/Views/*.swift Shared/Views/*/*.swift
 
     Widget/QuotaTimelineProvider/*.swift Widget/QuotaTimelineProvider/*/*.swift
