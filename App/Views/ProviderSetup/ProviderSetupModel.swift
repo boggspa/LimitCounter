@@ -41,18 +41,18 @@ final class ProviderSetupModel: ObservableObject {
     /// In-flight edits, hydrated lazily and kept for the sheet's lifetime so
     /// switching pages does not silently discard them.
     @Published private(set) var drafts: [ProviderID: ProviderSetupPolicy.Draft] = [:]
-    private var savedDrafts: [ProviderID: ProviderSetupPolicy.Draft] = [:]
+    var savedDrafts: [ProviderID: ProviderSetupPolicy.Draft] = [:]
 
-    private let store: ProviderCredentialStoring
-    private let visibility: ProviderVisibilityStore
-    private let order: ProviderCardOrderStore
-    private let accounts: ProviderAccountRegistry
-    private let home: URL
+    let store: ProviderCredentialStoring
+    let visibility: ProviderVisibilityStore
+    let order: ProviderCardOrderStore
+    let accounts: ProviderAccountRegistry
+    let home: URL
     private var bannerDismissal: Task<Void, Never>?
     /// Held for the sheet's lifetime. Recomputing one provider's health must not
     /// silently drop the sync error that made it need attention in the first
     /// place — saving a credential does not prove the next fetch will parse.
-    private var syncErrors: [ProviderID: String] = [:]
+    var syncErrors: [ProviderID: String] = [:]
 
     init(
         store: ProviderCredentialStoring = KeychainService.shared,
@@ -102,22 +102,6 @@ final class ProviderSetupModel: ObservableObject {
 
     // MARK: Additional accounts
 
-    func accounts(for providerID: ProviderID) -> [ProviderAccountRecord] {
-        accounts.accounts(for: providerID)
-    }
-
-    func canAddAccount(for providerID: ProviderID) -> Bool {
-        accounts.canAddAccount(for: providerID)
-    }
-
-    func accountHealth(for key: ProviderAccountKey) -> ProviderSetupHealth {
-        accountHealth[key] ?? .notSetUp
-    }
-
-    func accountLabel(for key: ProviderAccountKey) -> String? {
-        accounts.label(for: key)
-    }
-
     /// Registers the account and opens its form: an account with nothing
     /// behind it yet is not worth a row of its own until it has been set up.
     @discardableResult
@@ -126,10 +110,6 @@ final class ProviderSetupModel: ObservableObject {
         accountHealth[record.key] = .notSetUp
         page = .credential(record.key)
         return record.key
-    }
-
-    func renameAccount(_ key: ProviderAccountKey, to label: String) {
-        accounts.rename(key, to: label)
     }
 
     /// Removes the account's credential, its cached readings and its roster
@@ -152,99 +132,15 @@ final class ProviderSetupModel: ObservableObject {
         refreshHealth(for: key.providerID)
     }
 
-    /// A secondary account is configured or it is not; the coordinator files
-    /// its sync errors under the provider with the account's label in front.
-    private func resolvedAccountHealth(for key: ProviderAccountKey) -> ProviderSetupHealth {
-        guard store.hasCredential(for: key) else { return .notSetUp }
-        if let label = accounts.label(for: key),
-           let line = syncErrors[key.providerID]?
-                .components(separatedBy: "\n")
-                .first(where: { $0.hasPrefix("\(label): ") }) {
-            let message = String(line.dropFirst(label.count + 2))
-            if !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return .needsAttention(message)
-            }
-        }
-        return .connected
-    }
-
-    /// Clears the stored error for one provider, for the cases where the user
-    /// has demonstrably fixed it — a fresh credential or a successful import.
-    /// A plain visit to the form is not one of those.
-    private func clearSyncError(for providerID: ProviderID) {
-        syncErrors.removeValue(forKey: providerID)
-    }
-
     /// Re-scans for local credential files. Only worth doing after an import,
     /// not on every page change.
     func rescanDetectedCredentials() {
         detected = CredentialImportService.detectAvailableCredentials()
     }
 
-    private func resolvedHealth(for providerID: ProviderID) -> ProviderSetupHealth {
-        let hasCredential = store.hasCredential(for: providerID)
-        let canAutoDiscover = ProviderSetupPolicy.canAutoDiscover(providerID, home: home)
-
-        // A sync error only means "needs attention" once the provider is set up.
-        // Before that it is just the provider not being configured yet.
-        if hasCredential || canAutoDiscover,
-           let message = syncErrors[providerID],
-           !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return .needsAttention(message)
-        }
-
-        switch ProviderSetupPolicy.status(hasCredential: hasCredential, canAutoDiscover: canAutoDiscover) {
-        case .configured: return .connected
-        case .autoDiscoverable: return .autoDetected
-        case .needsSetup: return .notSetUp
-        }
-    }
-
     // MARK: Rail contents
 
-    /// Disabled providers are absent from setup entirely — a greyed row is
-    /// still a row you have to skip past.
-    var enabledProviderIDs: [ProviderID] {
-        visibility.allVisibleProviderIDs
-    }
-
-    var disabledProviderIDs: [ProviderID] {
-        let enabled = Set(enabledProviderIDs)
-        return ProviderID.userFacingCases.filter { !enabled.contains($0) }
-    }
-
-    func health(for providerID: ProviderID) -> ProviderSetupHealth {
-        health[providerID] ?? .notSetUp
-    }
-
-    /// Attention first — the thing that just broke is what they came for.
-    var attentionProviderIDs: [ProviderID] {
-        dashboardOrdered(enabledProviderIDs.filter { health(for: $0).isAttention })
-    }
-
-    /// Mirrors the dashboard order the user already arranged, so the rail needs
-    /// no second mental model.
-    var connectedProviderIDs: [ProviderID] {
-        dashboardOrdered(
-            enabledProviderIDs.filter { health(for: $0).isConnected && !health(for: $0).isAttention }
-        )
-    }
-
-    var notSetUpProviderIDs: [ProviderID] {
-        dashboardOrdered(enabledProviderIDs.filter { health(for: $0) == .notSetUp })
-    }
-
-    private func dashboardOrdered(_ providerIDs: [ProviderID]) -> [ProviderID] {
-        providerIDs.sorted { order.rank(for: $0) < order.rank(for: $1) }
-    }
-
     // MARK: Enabling and disabling
-
-    func enable(_ providerID: ProviderID) {
-        visibility.setVisible(providerID, true)
-        refreshHealth(for: providerID)
-        page = .provider(providerID)
-    }
 
     func disable(_ providerID: ProviderID) {
         visibility.setVisible(providerID, false)

@@ -148,7 +148,13 @@ CodexSession +Fetching/+Normalization, MistralWebSubscriptionClient's +Parsing
 (fileprivate `number` promoted), OpenrouterProviderClient's models/builder split,
 ClaudeCodeLocalStateReader's +TranscriptScan, MenuBarViews' overview row/metadata/
 floating panel, SyncCoordinator's ProviderSyncOutcome + SyncInternals, ModelUsageLogParser,
-QuotaResetDetector's +Outcomes (the 400–450 tier is now split too);
+QuotaResetDetector's +Outcomes (the 400–450 tier is now split too); the 330–452
+tier is now split as well (QuotaSnapshot's +Derived, ProviderID's +Labels/
++ConfigText, OllamaProviderClient+Parsing's +HTMLParsing/+UsageMetrics
+(boundary-sliced rebuild after the brace-counter mangled it), ProviderSetupModel's
++Accounts/+Rail with the stored `let accounts` and the `private(set)`-mutating
+addAccount/removeAccount/rescanDetectedCredentials/disable moved back into the
+type, MuseSubscriptionWebReading's MuseSubscriptionWebClient +Parsing/+ResetDates);
 `test_suites.sh` globs `Shared/Models/ModelUsage*.swift`, `App/Providers/Antigravity*.swift`
 and `App/Providers/ProviderSetupPolicy*.swift` so splits can't drop files from a
 suite). `test_suites.sh` now
