@@ -220,8 +220,12 @@ too (MistralWebSubscriptionClient+Parsing's +ParsingText,
 OpenAIUsageProviderClient+Fetching's +FetchingHelpers, MuseCliUsageParser's
 +Helpers with `capture` promoted, GrokLocalBillingLogReader's +Models/+Parsing,
 KimiWebMembershipClient's +API with stored props promoted from private,
-CodexTelemetryProviderClient's +LocalScan with `supplementalEvents` promoted).
-Note: the
+CodexTelemetryProviderClient's +LocalScan with `supplementalEvents` promoted);
+the 225–284 tier is now split too (ClaudeCodeLocalStateReader's +LoadSnapshot,
+QuotaResetDetector's +Observe, AntigravityProviderClient's +Fetch with private
+statics promoted, GrokCLIUsageParser's +Helpers with `usedDisplayFromInvertedLeft`
+promoted, AIUsageTrackerApp's AIUsageAppDelegates with per-OS guards re-nested
+correctly, CodexBankedResetCredits' +Fetch/+Models). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
