@@ -59,7 +59,7 @@ public struct QuotaCardSmallView: View {
 
                 Spacer(minLength: 3)
 
-                if let resetText = compactResetText(for: window) {
+                if let resetText = QuotaWindowFormatting.compactResetText(for: window) {
                     Text(resetText)
                         .font(.system(size: 8, weight: .medium))
                         .foregroundStyle(.secondary)
@@ -82,7 +82,7 @@ public struct QuotaCardSmallView: View {
                     pace: window.pace(providerID: snapshot.providerID),
                     segmentCount: window.segmentCount(for: snapshot.providerID)
                 )
-            } else if compactResetText(for: window) == nil {
+            } else if QuotaWindowFormatting.compactResetText(for: window) == nil {
                 Text(window.measurementSummary)
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
@@ -91,10 +91,5 @@ public struct QuotaCardSmallView: View {
         }
     }
 
-    private func compactResetText(for window: QuotaWindow) -> String? {
-        guard let resetDate = window.resetDate else { return nil }
-        let text = resetDate.countdownString
-        return text.hasPrefix("in ") ? String(text.dropFirst(3)) : text
-    }
 }
 

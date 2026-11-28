@@ -539,7 +539,7 @@ enum KimiLocalTranscriptReader {
             guard let json = jsonObject(inLine: rawLine) else { continue }
 
             guard let tsValue = json["timestamp"],
-                  let timestampSec = numericValue(tsValue) else { continue }
+                  let timestampSec = JSONValueParsing.numericValue(tsValue) else { continue }
 
             guard let message = json["message"] as? [String: Any],
                   let type = message["type"] as? String,
@@ -549,10 +549,10 @@ enum KimiLocalTranscriptReader {
             }
 
             let tokenUsage = payload["token_usage"] as? [String: Any]
-            let inputOther     = numericValue(tokenUsage?["input_other"]) ?? 0
-            let output         = numericValue(tokenUsage?["output"]) ?? 0
-            let cacheRead      = numericValue(tokenUsage?["input_cache_read"]) ?? 0
-            let cacheCreation  = numericValue(tokenUsage?["input_cache_creation"]) ?? 0
+            let inputOther     = JSONValueParsing.numericValue(tokenUsage?["input_other"]) ?? 0
+            let output         = JSONValueParsing.numericValue(tokenUsage?["output"]) ?? 0
+            let cacheRead      = JSONValueParsing.numericValue(tokenUsage?["input_cache_read"]) ?? 0
+            let cacheCreation  = JSONValueParsing.numericValue(tokenUsage?["input_cache_creation"]) ?? 0
             let totalTokens    = inputOther + output + cacheRead + cacheCreation
 
             turns.append(Turn(timestamp: timestampSec, tokens: totalTokens > 0 ? totalTokens : nil))
@@ -593,11 +593,4 @@ enum KimiLocalTranscriptReader {
         return try? JSONSerialization.jsonObject(with: lineData) as? [String: Any]
     }
 
-    private static func numericValue(_ value: Any?) -> Double? {
-        if let v = value as? Double { return v }
-        if let v = value as? Int { return Double(v) }
-        if let v = value as? NSNumber { return v.doubleValue }
-        if let v = value as? String { return Double(v) }
-        return nil
-    }
 }

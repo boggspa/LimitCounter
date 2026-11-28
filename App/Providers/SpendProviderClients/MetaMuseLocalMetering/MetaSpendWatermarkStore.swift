@@ -12,11 +12,6 @@ import WebKit
 
 /// Accumulates post-anchor Muse projected spend on top of a Meta console "Spend to date" reading.
 enum MetaSpendWatermarkStore {
-    struct Adjustment {
-        let spend: Double
-        let localIncrement: Double
-    }
-
     private static let appGroupID = "group.com.chrisizatt.LLMUsageCounter"
     private static let signatureKey = "meta.spendWatermark.signature"
     private static let localCostKey = "meta.spendWatermark.localCostUSD"
@@ -44,9 +39,9 @@ enum MetaSpendWatermarkStore {
         initialLocalIncrementUSD: Double = 0,
         now: Date = Date(),
         defaults overrideDefaults: UserDefaults? = nil
-    ) -> Adjustment {
+    ) -> SpendAdjustment {
         guard let conversionRate = unitsPerUSD[currency.uppercased()] else {
-            return Adjustment(spend: anchoredSpend, localIncrement: 0)
+            return SpendAdjustment(spend: anchoredSpend, localIncrement: 0)
         }
         let defaults = overrideDefaults ?? UserDefaults(suiteName: appGroupID) ?? .standard
         guard defaults.string(forKey: signatureKey) == signature else {
@@ -62,7 +57,7 @@ enum MetaSpendWatermarkStore {
                 defaults.removeObject(forKey: localMonthKey)
                 defaults.set(false, forKey: hasBaselineKey)
             }
-            return result(
+            return SpendWatermarkMath.result(
                 anchoredSpend: anchoredSpend,
                 accumulatedUSD: recoveredIncrement,
                 conversionRate: conversionRate
@@ -71,7 +66,7 @@ enum MetaSpendWatermarkStore {
 
         var accumulated = defaults.double(forKey: accumulatedCostKey)
         guard let currentLocalSpendUSD else {
-            return result(
+            return SpendWatermarkMath.result(
                 anchoredSpend: anchoredSpend,
                 accumulatedUSD: accumulated,
                 conversionRate: conversionRate
@@ -90,7 +85,7 @@ enum MetaSpendWatermarkStore {
             defaults.set(currentLocalSpendUSD, forKey: localCostKey)
             defaults.set(currentMonth, forKey: localMonthKey)
             defaults.set(true, forKey: hasBaselineKey)
-            return result(
+            return SpendWatermarkMath.result(
                 anchoredSpend: anchoredSpend,
                 accumulatedUSD: accumulated,
                 conversionRate: conversionRate
@@ -111,7 +106,7 @@ enum MetaSpendWatermarkStore {
         defaults.set(storedLocalCost, forKey: localCostKey)
         defaults.set(currentMonth, forKey: localMonthKey)
         defaults.set(accumulated, forKey: accumulatedCostKey)
-        return result(
+        return SpendWatermarkMath.result(
             anchoredSpend: anchoredSpend,
             accumulatedUSD: accumulated,
             conversionRate: conversionRate
@@ -138,20 +133,8 @@ enum MetaSpendWatermarkStore {
         ).spend
     }
 
-    private static func result(
-        anchoredSpend: Double,
-        accumulatedUSD: Double,
-        conversionRate: Double
-    ) -> Adjustment {
-        let localIncrement = max(accumulatedUSD, 0) * conversionRate
-        return Adjustment(
-            spend: anchoredSpend + localIncrement,
-            localIncrement: localIncrement
-        )
-    }
-
     /// Soft Meta budget resets on the local calendar month.
-    private static func monthKey(for date: Date, calendar: Calendar = .current) -> String {
+    fileprivate static func monthKey(for date: Date, calendar: Calendar = .current) -> String {
         let parts = calendar.dateComponents([.year, .month], from: date)
         return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
     }
@@ -159,12 +142,6 @@ enum MetaSpendWatermarkStore {
 
 /// Auto-decrements a manual Meta remaining-balance anchor by post-anchor Muse observed spend.
 enum MetaRemainingWatermarkStore {
-    struct Adjustment {
-        let effectiveRemaining: Double
-        /// Amount subtracted from remaining in billing currency (USD/EUR/GBP) due to local Muse spend since the anchor.
-        let localDecrementUSD: Double
-    }
-
     private static let appGroupID = "group.com.chrisizatt.LLMUsageCounter"
     private static let signatureKey = "meta.remainingWatermark.signature"
     private static let observedKey = "meta.remainingWatermark.observedMonthUSD"
@@ -177,6 +154,12 @@ enum MetaRemainingWatermarkStore {
         "EUR": 0.92,
         "GBP": 0.79
     ]
+
+    struct Adjustment {
+        let effectiveRemaining: Double
+        /// Amount subtracted from remaining in billing currency (USD/EUR/GBP) due to local Muse spend since the anchor.
+        let localDecrementUSD: Double
+    }
 
     static func adjustment(
         anchoredRemaining: Double,
@@ -196,7 +179,7 @@ enum MetaRemainingWatermarkStore {
             defaults.set(0.0, forKey: accumulatedKey)
             if let currentObservedMonthUSD {
                 defaults.set(currentObservedMonthUSD, forKey: observedKey)
-                defaults.set(monthKey(for: now), forKey: monthKeyName)
+                defaults.set(MetaSpendWatermarkStore.monthKey(for: now), forKey: monthKeyName)
             } else {
                 defaults.removeObject(forKey: observedKey)
                 defaults.removeObject(forKey: monthKeyName)
@@ -217,7 +200,7 @@ enum MetaRemainingWatermarkStore {
             )
         }
 
-        let currentMonth = monthKey(for: now)
+        let currentMonth = MetaSpendWatermarkStore.monthKey(for: now)
         guard defaults.string(forKey: monthKeyName) == currentMonth else {
             // Local month-to-date restarted. Preserve previously accumulated drain and
             // treat the new month's observed MTD as a fresh increment from zero.
@@ -267,8 +250,4 @@ enum MetaRemainingWatermarkStore {
         )
     }
 
-    private static func monthKey(for date: Date, calendar: Calendar = .current) -> String {
-        let parts = calendar.dateComponents([.year, .month], from: date)
-        return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
-    }
 }

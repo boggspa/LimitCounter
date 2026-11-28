@@ -377,9 +377,9 @@ struct ClaudeCodeLocalStateReader: @unchecked Sendable {
 
         if let configData = try? Data(contentsOf: configURL),
            let json = (try? JSONSerialization.jsonObject(with: configData)) as? [String: Any] {
-            metadata.userID = nonEmptyString(json["userID"])
-            metadata.firstStartTime = parseTimestamp(nonEmptyString(json["firstStartTime"]))
-            metadata.cachedExtraUsageDisabledReason = nonEmptyString(json["cachedExtraUsageDisabledReason"])
+            metadata.userID = JSONValueParsing.nonEmptyString(json["userID"])
+            metadata.firstStartTime = parseTimestamp(JSONValueParsing.nonEmptyString(json["firstStartTime"]))
+            metadata.cachedExtraUsageDisabledReason = JSONValueParsing.nonEmptyString(json["cachedExtraUsageDisabledReason"])
 
             if let projects = json["projects"] as? [String: Any] {
                 metadata.projectCount = projects.count
@@ -513,12 +513,6 @@ struct ClaudeCodeLocalStateReader: @unchecked Sendable {
         let fallback = ISO8601DateFormatter()
         fallback.formatOptions = [.withInternetDateTime]
         return fallback.date(from: string)
-    }
-
-    private func nonEmptyString(_ value: Any?) -> String? {
-        guard let string = value as? String else { return nil }
-        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
     }
 
     private func countFiles(in directoryURL: URL, matchingExtension pathExtension: String) -> Int? {

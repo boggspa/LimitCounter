@@ -141,11 +141,6 @@ enum MistralVibeBudgetResolver {
 }
 
 enum MistralAnchorWatermarkStore {
-    struct Adjustment {
-        let spend: Double
-        let localIncrement: Double
-    }
-
     private static let appGroupID = "group.com.chrisizatt.LLMUsageCounter"
 
     /// One account's watermark. The primary account keeps the keys it has
@@ -184,9 +179,9 @@ enum MistralAnchorWatermarkStore {
         now: Date = Date(),
         account: ProviderAccountKey = .primary(.mistral),
         defaults overrideDefaults: UserDefaults? = nil
-    ) -> Adjustment {
+    ) -> SpendAdjustment {
         guard let conversionRate = unitsPerUSD[currency.uppercased()] else {
-            return Adjustment(spend: anchoredSpend, localIncrement: 0)
+            return SpendAdjustment(spend: anchoredSpend, localIncrement: 0)
         }
         let defaults = overrideDefaults ?? UserDefaults(suiteName: appGroupID) ?? .standard
         let keys = Keys(account: account)
@@ -196,14 +191,14 @@ enum MistralAnchorWatermarkStore {
             defaults.set(recoveredIncrement, forKey: keys.accumulatedCost)
             if let currentLocalSpendUSD {
                 defaults.set(currentLocalSpendUSD, forKey: keys.localCost)
-                defaults.set(monthKey(for: now), forKey: keys.localMonth)
+                defaults.set(SpendMonthKey.monthKey(for: now), forKey: keys.localMonth)
                 defaults.set(true, forKey: keys.hasBaseline)
             } else {
                 defaults.removeObject(forKey: keys.localCost)
                 defaults.removeObject(forKey: keys.localMonth)
                 defaults.set(false, forKey: keys.hasBaseline)
             }
-            return result(
+            return SpendWatermarkMath.result(
                 anchoredSpend: anchoredSpend,
                 accumulatedUSD: recoveredIncrement,
                 conversionRate: conversionRate
@@ -212,13 +207,13 @@ enum MistralAnchorWatermarkStore {
 
         var accumulated = defaults.double(forKey: keys.accumulatedCost)
         guard let currentLocalSpendUSD else {
-            return result(
+            return SpendWatermarkMath.result(
                 anchoredSpend: anchoredSpend,
                 accumulatedUSD: accumulated,
                 conversionRate: conversionRate
             )
         }
-        let currentMonth = monthKey(for: now)
+        let currentMonth = SpendMonthKey.monthKey(for: now)
         guard defaults.bool(forKey: keys.hasBaseline) else {
             if defaults.object(forKey: keys.localCost) != nil {
                 let legacyBaseline = defaults.double(forKey: keys.localCost)
@@ -231,7 +226,7 @@ enum MistralAnchorWatermarkStore {
             defaults.set(currentLocalSpendUSD, forKey: keys.localCost)
             defaults.set(currentMonth, forKey: keys.localMonth)
             defaults.set(true, forKey: keys.hasBaseline)
-            return result(
+            return SpendWatermarkMath.result(
                 anchoredSpend: anchoredSpend,
                 accumulatedUSD: accumulated,
                 conversionRate: conversionRate
@@ -252,7 +247,7 @@ enum MistralAnchorWatermarkStore {
         defaults.set(storedLocalCost, forKey: keys.localCost)
         defaults.set(currentMonth, forKey: keys.localMonth)
         defaults.set(accumulated, forKey: keys.accumulatedCost)
-        return result(
+        return SpendWatermarkMath.result(
             anchoredSpend: anchoredSpend,
             accumulatedUSD: accumulated,
             conversionRate: conversionRate
@@ -289,23 +284,4 @@ enum MistralAnchorWatermarkStore {
         }
     }
 
-    private static func result(
-        anchoredSpend: Double,
-        accumulatedUSD: Double,
-        conversionRate: Double
-    ) -> Adjustment {
-        let localIncrement = max(accumulatedUSD, 0) * conversionRate
-        return Adjustment(
-            spend: anchoredSpend + localIncrement,
-            localIncrement: localIncrement
-        )
-    }
-
-    private static func monthKey(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy-MM"
-        return formatter.string(from: date)
-    }
 }

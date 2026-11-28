@@ -134,12 +134,12 @@ enum AGBenchUsageReader {
         for record in records {
             guard let provider = (record["provider"] as? String)?.lowercased(),
                   // Timestamps are Unix epoch milliseconds.
-                  let timestampMs = numericValue(record["timestamp"]) else { continue }
+                  let timestampMs = JSONValueParsing.numericValue(record["timestamp"]) else { continue }
             rows.append(
                 Row(
                     provider: provider,
                     timestamp: Date(timeIntervalSince1970: timestampMs / 1000),
-                    totalTokens: numericValue(record["totalTokens"]),
+                    totalTokens: JSONValueParsing.numericValue(record["totalTokens"]),
                     model: record["model"] as? String
                 )
             )
@@ -163,14 +163,6 @@ enum AGBenchUsageReader {
             return rootURL
         }
         return rootURL.appendingPathComponent(usageFileRelativePath)
-    }
-
-    private static func numericValue(_ value: Any?) -> Double? {
-        if let v = value as? Double { return v }
-        if let v = value as? Int { return Double(v) }
-        if let v = value as? NSNumber { return v.doubleValue }
-        if let v = value as? String { return Double(v) }
-        return nil
     }
 
     /// Convenience wrapper: resolves the bookmark, opens scoped access,

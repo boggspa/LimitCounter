@@ -624,7 +624,7 @@ enum DeepSeekObservedSpendStore {
         let defaults = UserDefaults(suiteName: appGroupID) ?? .standard
         let decoder = JSONDecoder()
         let encoder = JSONEncoder()
-        let currentMonth = monthKey(for: now)
+        let currentMonth = SpendMonthKey.monthKey(for: now)
         let previous = defaults.data(forKey: stateKey).flatMap {
             try? decoder.decode(DeepSeekObservedSpendState.self, from: $0)
         }
@@ -638,13 +638,6 @@ enum DeepSeekObservedSpendStore {
         return state.observedSpend
     }
 
-    private static func monthKey(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy-MM"
-        return formatter.string(from: date)
-    }
 }
 
 struct TaskWraithSpendSummary {

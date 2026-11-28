@@ -146,7 +146,7 @@ public struct LargeSingleProviderView: View {
 
                 Spacer(minLength: 6)
 
-                if let resetText = compactResetText(for: window) {
+                if let resetText = QuotaWindowFormatting.compactResetText(for: window) {
                     Text(resetText)
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
@@ -178,10 +178,5 @@ public struct LargeSingleProviderView: View {
         }
     }
 
-    private func compactResetText(for window: QuotaWindow) -> String? {
-        guard let resetDate = window.resetDate else { return nil }
-        let text = resetDate.countdownString
-        return text.hasPrefix("in ") ? String(text.dropFirst(3)) : text
-    }
 }
 

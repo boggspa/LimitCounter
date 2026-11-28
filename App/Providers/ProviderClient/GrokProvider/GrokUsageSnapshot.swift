@@ -250,7 +250,7 @@ nonisolated enum GrokUsageWindowMapper {
 
     static func weeklyQuotaWindow(from snapshot: GrokUsageSnapshot, now: Date = Date()) -> QuotaWindow? {
         let usageKind = snapshot.usageKind?.lowercased() ?? ""
-        let resetText = firstNonEmpty(
+        let resetText = GrokTextUtilities.firstNonEmpty(
             snapshot.weeklyResetAtText,
             snapshot.nextResetText,
             snapshot.resetAtText
@@ -276,27 +276,27 @@ nonisolated enum GrokUsageWindowMapper {
             snapshot.weeklyUsedPercent,
             snapshot.limitUsedPercent,
             snapshot.usedPercent,
-            parsePercent(firstNonEmpty(snapshot.weeklyLimitUsedDisplay, snapshot.weeklyUsedDisplay))
+            parsePercent(GrokTextUtilities.firstNonEmpty(snapshot.weeklyLimitUsedDisplay, snapshot.weeklyUsedDisplay))
         )
         let left = firstFinite(
             snapshot.weeklyLimitLeftPercent,
             snapshot.weeklyLeftPercent,
             snapshot.limitLeftPercent,
             snapshot.remainingPercent,
-            parsePercent(firstNonEmpty(snapshot.weeklyLimitLeftDisplay, snapshot.weeklyLeftDisplay))
+            parsePercent(GrokTextUtilities.firstNonEmpty(snapshot.weeklyLimitLeftDisplay, snapshot.weeklyLeftDisplay))
         )
 
         let usedPercent: Double
         if let directUsed {
-            usedPercent = clampedPercent(directUsed)
+            usedPercent = GrokTextUtilities.clampedPercent(directUsed)
         } else if let left {
-            usedPercent = clampedPercent(100 - left)
+            usedPercent = GrokTextUtilities.clampedPercent(100 - left)
         } else {
             return nil
         }
 
         let resetDate = parseResetDate(
-            iso: firstNonEmpty(snapshot.weeklyResetAt, snapshot.nextResetAt, snapshot.resetAt),
+            iso: GrokTextUtilities.firstNonEmpty(snapshot.weeklyResetAt, snapshot.nextResetAt, snapshot.resetAt),
             text: resetText,
             refreshedAt: snapshot.refreshedAt,
             now: now
@@ -343,7 +343,7 @@ nonisolated enum GrokUsageWindowMapper {
         return QuotaWindow(
             label: "Credits",
             windowKind: .sliding,
-            used: clampedPercent(percent),
+            used: GrokTextUtilities.clampedPercent(percent),
             total: 100,
             resetDate: resetDate,
             unit: "%",
@@ -357,14 +357,14 @@ nonisolated enum GrokUsageWindowMapper {
         refreshedAt: String?,
         now: Date = Date()
     ) -> Date? {
-        if let iso = firstNonEmpty(iso),
-           let date = parseISODate(iso) {
+        if let iso = GrokTextUtilities.firstNonEmpty(iso),
+           let date = GrokTextUtilities.parseISODate(iso) {
             return date
         }
 
-        guard let text = firstNonEmpty(text) else { return nil }
+        guard let text = GrokTextUtilities.firstNonEmpty(text) else { return nil }
         let reference: Date
-        if let refreshedAt, let parsedRefreshedAt = parseISODate(refreshedAt) {
+        if let refreshedAt, let parsedRefreshedAt = GrokTextUtilities.parseISODate(refreshedAt) {
             reference = parsedRefreshedAt
         } else {
             reference = now
@@ -373,7 +373,7 @@ nonisolated enum GrokUsageWindowMapper {
     }
 
     static func parsePercent(_ value: String?) -> Double? {
-        guard var value = firstNonEmpty(value) else { return nil }
+        guard var value = GrokTextUtilities.firstNonEmpty(value) else { return nil }
         value = value.replacingOccurrences(of: ",", with: "")
         guard let match = value.range(
             of: #"[<>]?\s*([0-9]+(?:\.[0-9]+)?)\s*%"#,
@@ -387,15 +387,6 @@ nonisolated enum GrokUsageWindowMapper {
             .replacingOccurrences(of: "%", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return Double(raw)
-    }
-
-    private static func parseISODate(_ value: String) -> Date? {
-        let withFractional = ISO8601DateFormatter()
-        withFractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = withFractional.date(from: value) { return date }
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        return plain.date(from: value)
     }
 
     private static func parsePacificResetText(_ value: String, reference: Date) -> Date? {
@@ -483,17 +474,6 @@ nonisolated enum GrokUsageWindowMapper {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func firstNonEmpty(_ values: String?...) -> String? {
-        for value in values {
-            guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !trimmed.isEmpty else {
-                continue
-            }
-            return trimmed
-        }
-        return nil
-    }
-
     private static func firstFinite(_ values: Double?...) -> Double? {
         for value in values {
             guard let value, value.isFinite else { continue }
@@ -502,9 +482,6 @@ nonisolated enum GrokUsageWindowMapper {
         return nil
     }
 
-    private static func clampedPercent(_ value: Double) -> Double {
-        min(max(value, 0), 100)
-    }
 }
 
 nonisolated enum GrokCLIUsageParser {
@@ -519,7 +496,7 @@ nonisolated enum GrokCLIUsageParser {
 
     static func parse(_ rawText: String, refreshedAt: Date = Date()) -> GrokUsageSnapshot {
         let text = stripANSI(rawText)
-        let refreshedAtText = isoString(refreshedAt)
+        let refreshedAtText = GrokTextUtilities.isoString(refreshedAt)
 
         if let weeklySnapshot = parseWeeklySnapshot(text, refreshedAt: refreshedAt, refreshedAtText: refreshedAtText) {
             return weeklySnapshot
@@ -642,18 +619,18 @@ nonisolated enum GrokCLIUsageParser {
 
         return GrokUsageSnapshot(
             usageKind: "weekly_limit",
-            weeklyLimitUsedPercent: used.map(clampedPercent),
+            weeklyLimitUsedPercent: used.map(GrokTextUtilities.clampedPercent),
             weeklyLimitUsedDisplay: usedMatch.map { percentDisplay(lessThanPrefix: $0[1], rawValue: $0[2]) }
                 ?? used.map(usedDisplayFromInvertedLeft),
-            weeklyLimitLeftPercent: left.map(clampedPercent),
+            weeklyLimitLeftPercent: left.map(GrokTextUtilities.clampedPercent),
             weeklyLimitLeftDisplay: leftMatch.map { percentDisplay(lessThanPrefix: $0[1], rawValue: $0[2]) },
             prepaidBalanceUSD: prepaidBalanceUSD(in: text),
             resetAtText: resetText,
             weeklyResetAtText: resetText,
             nextResetText: resetText,
-            resetAt: resetAt.map(isoString),
-            weeklyResetAt: resetAt.map(isoString),
-            nextResetAt: resetAt.map(isoString),
+            resetAt: resetAt.map(GrokTextUtilities.isoString),
+            weeklyResetAt: resetAt.map(GrokTextUtilities.isoString),
+            nextResetAt: resetAt.map(GrokTextUtilities.isoString),
             limitWindowSeconds: 7 * 24 * 60 * 60,
             refreshedAt: refreshedAtText,
             confidence: "observed"
@@ -692,12 +669,12 @@ nonisolated enum GrokCLIUsageParser {
 
         return GrokUsageSnapshot(
             usageKind: "subscription_credits",
-            creditsUsedPercent: clampedPercent(creditsUsed),
+            creditsUsedPercent: GrokTextUtilities.clampedPercent(creditsUsed),
             creditsUsedDisplay: creditsMatch.map { percentDisplay(lessThanPrefix: $0[1], rawValue: $0[2]) }
-                ?? "\(compactPercent(creditsUsed))%",
+                ?? "\(GrokTextUtilities.compactPercent(creditsUsed))%",
             prepaidBalanceUSD: prepaidBalanceUSD(in: text),
             resetAtText: resetText,
-            resetAt: resetAt.map(isoString),
+            resetAt: resetAt.map(GrokTextUtilities.isoString),
             limitWindowSeconds: 30 * 24 * 60 * 60,
             refreshedAt: refreshedAtText,
             confidence: "observed"
@@ -771,26 +748,9 @@ nonisolated enum GrokCLIUsageParser {
         if value >= 99.5 {
             return ">99%"
         }
-        return "\(compactPercent(value))%"
+        return "\(GrokTextUtilities.compactPercent(value))%"
     }
 
-    private static func compactPercent(_ value: Double) -> String {
-        let rounded = value.rounded()
-        if abs(value - rounded) < 0.005 {
-            return String(Int(rounded))
-        }
-        return String(format: "%.1f", value)
-    }
-
-    private static func clampedPercent(_ value: Double) -> Double {
-        min(max(value, 0), 100)
-    }
-
-    private static func isoString(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date)
-    }
 }
 
 enum GrokCLIUsageProbe {

@@ -68,7 +68,7 @@ public struct CodexTelemetryProviderClient: ProviderClient {
                 var didStartAccessing = false
 
                 if let bookmarkData,
-                   let bookmarkedURL = Self.resolvedSecurityScopedURL(from: bookmarkData) {
+                   let bookmarkedURL = SecurityScopedBookmarkResolver.resolvedSecurityScopedURL(from: bookmarkData) {
                     accessURL = bookmarkedURL
                     didStartAccessing = accessURL.startAccessingSecurityScopedResource()
                 }
@@ -1087,20 +1087,6 @@ public struct CodexTelemetryProviderClient: ProviderClient {
             bytes[8], bytes[9], bytes[10], bytes[11],
             bytes[12], bytes[13], bytes[14], bytes[15]
         ))
-    }
-
-    private static func resolvedSecurityScopedURL(from data: Data) -> URL? {
-        var isStale = false
-        #if os(macOS)
-        let options: URL.BookmarkResolutionOptions = .withSecurityScope
-        #else
-        let options: URL.BookmarkResolutionOptions = []
-        #endif
-
-        guard let url = try? URL(resolvingBookmarkData: data, options: options, relativeTo: nil, bookmarkDataIsStale: &isStale) else {
-            return nil
-        }
-        return url
     }
 
     private static let iso8601WithFractionalSeconds: ISO8601DateFormatter = {

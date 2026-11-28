@@ -492,7 +492,7 @@ actor MuseSubscriptionRefreshCache {
     }
 
     func decision(for cookieHeader: String, now: Date) -> FetchDecision {
-        let fingerprint = Self.fingerprint(for: cookieHeader)
+        let fingerprint = WebReadingPersistence.fingerprint(for: cookieHeader)
         guard let state, state.sessionFingerprint == fingerprint else {
             return .fetch
         }
@@ -512,7 +512,7 @@ actor MuseSubscriptionRefreshCache {
         for cookieHeader: String,
         now: Date
     ) -> MuseSubscriptionWebReading? {
-        let fingerprint = Self.fingerprint(for: cookieHeader)
+        let fingerprint = WebReadingPersistence.fingerprint(for: cookieHeader)
         var next = state?.sessionFingerprint == fingerprint
             ? state!
             : PersistedState(
@@ -528,24 +528,11 @@ actor MuseSubscriptionRefreshCache {
             next.lastSuccessfulFetchAt = now
         }
         state = next
-        persist()
+        WebReadingPersistence.persist(state, key: persistenceKey, defaults: defaults)
 
         return reading ?? next.reading
     }
 
-    private func persist() {
-        guard let state, let data = try? JSONEncoder().encode(state) else { return }
-        defaults.set(data, forKey: persistenceKey)
-    }
-
     /// Cache partitioning only: this prevents cross-session readings without
     /// persisting the imported cookie header outside Keychain.
-    private static func fingerprint(for value: String) -> String {
-        var hash: UInt64 = 0xcbf29ce484222325
-        for byte in value.utf8 {
-            hash ^= UInt64(byte)
-            hash &*= 0x100000001b3
-        }
-        return String(hash, radix: 16)
-    }
 }

@@ -33,7 +33,7 @@ public struct ChatGPTLocalProviderClient: ProviderClient {
                 var didStartAccessing = false
 
                 if let bookmarkData,
-                   let bookmarkedURL = Self.resolvedSecurityScopedURL(from: bookmarkData) {
+                   let bookmarkedURL = SecurityScopedBookmarkResolver.resolvedSecurityScopedURL(from: bookmarkData) {
                     accessURL = bookmarkedURL
                     didStartAccessing = accessURL.startAccessingSecurityScopedResource()
                     print("[ChatGPTLocalProvider] Using security-scoped bookmark: \(accessURL.path)")
@@ -80,20 +80,6 @@ public struct ChatGPTLocalProviderClient: ProviderClient {
         return data
     }
 
-    private static func resolvedSecurityScopedURL(from bookmarkData: Data) -> URL? {
-        var isStale = false
-        #if os(macOS)
-        let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
-        #else
-        let options: URL.BookmarkResolutionOptions = []
-        #endif
-        return try? URL(
-            resolvingBookmarkData: bookmarkData,
-            options: options,
-            relativeTo: nil,
-            bookmarkDataIsStale: &isStale
-        )
-    }
 }
 
 private struct ChatGPTDesktopLocalStateReader: @unchecked Sendable {
@@ -395,11 +381,11 @@ private struct ChatGPTDesktopLocalStateReader: @unchecked Sendable {
         let statsigURL = libraryURL.appendingPathComponent("Preferences/com.openai.chat.StatsigService.plist")
 
         if let statsig = propertyListDictionary(at: statsigURL) {
-            if let accountID = nonEmptyString(statsig["accountID"]) {
+            if let accountID = JSONValueParsing.nonEmptyString(statsig["accountID"]) {
                 metadata.accountID = metadata.accountID ?? accountID
             }
 
-            if let planType = nonEmptyString(statsig["planType"]) {
+            if let planType = JSONValueParsing.nonEmptyString(statsig["planType"]) {
                 metadata.planName = chatGPTPlanName(from: planType)
             }
         }
@@ -416,20 +402,20 @@ private struct ChatGPTDesktopLocalStateReader: @unchecked Sendable {
             metadata.messageSendCount = integerValue(prefs["messageSendCount_\(accountID)"])
             metadata.voiceSessionCount = integerValue(prefs["voiceTrainingPromptVoiceSessionCount_\(accountID)"])
 
-            if let settingsResponse = nonEmptyString(prefs["lastAccountSettingsResponse_\(accountID)"]),
+            if let settingsResponse = JSONValueParsing.nonEmptyString(prefs["lastAccountSettingsResponse_\(accountID)"]),
                let json = jsonDictionary(from: settingsResponse),
                let settings = json["settings"] as? [String: Any],
                let lastUsedModelConfig = settings["lastUsedModelConfig"] as? [String: Any],
                let slugs = lastUsedModelConfig["slugs"] as? [String: Any] {
-                metadata.lastSelectedModel = nonEmptyString(slugs["macosApp"])
-                    ?? nonEmptyString(slugs["default"])
+                metadata.lastSelectedModel = JSONValueParsing.nonEmptyString(slugs["macosApp"])
+                    ?? JSONValueParsing.nonEmptyString(slugs["default"])
                     ?? metadata.lastSelectedModel
             }
         }
 
-        if let lastSelectedConversation = nonEmptyString(prefs["lastSelectedConversation"]),
+        if let lastSelectedConversation = JSONValueParsing.nonEmptyString(prefs["lastSelectedConversation"]),
            let json = jsonDictionary(from: lastSelectedConversation) {
-            metadata.lastSelectedModel = nonEmptyString(json["modelSlug"]) ?? metadata.lastSelectedModel
+            metadata.lastSelectedModel = JSONValueParsing.nonEmptyString(json["modelSlug"]) ?? metadata.lastSelectedModel
         }
     }
 
@@ -465,12 +451,6 @@ private struct ChatGPTDesktopLocalStateReader: @unchecked Sendable {
         if let number = value as? NSNumber { return number.intValue }
         if let doubleValue = value as? Double { return Int(doubleValue) }
         return nil
-    }
-
-    private func nonEmptyString(_ value: Any?) -> String? {
-        guard let string = value as? String else { return nil }
-        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
     }
 
     private func chatGPTPlanName(from rawValue: String) -> String {

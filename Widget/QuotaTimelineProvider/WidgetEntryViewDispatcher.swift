@@ -108,7 +108,7 @@ public struct QuotaWidgetEntryView: View {
 
                 Spacer(minLength: 4)
 
-                if let resetText = compactResetText(for: metric.window) {
+                if let resetText = QuotaWindowFormatting.compactResetText(for: metric.window) {
                     Text(resetText)
                         .font(.system(size: 8, weight: .medium))
                         .foregroundStyle(.secondary)
@@ -153,12 +153,6 @@ public struct QuotaWidgetEntryView: View {
             return "\(badge) · \(label)"
         }
         return label
-    }
-
-    private func compactResetText(for window: QuotaWindow) -> String? {
-        guard let resetDate = window.resetDate else { return nil }
-        let text = resetDate.countdownString
-        return text.hasPrefix("in ") ? String(text.dropFirst(3)) : text
     }
 
     private var accessoryInlineView: some View {

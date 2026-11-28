@@ -371,7 +371,7 @@ enum KimiUsageNormalizer {
             .joined(separator: " ")
     }
 
-    private static func number(_ value: Any?) -> Double? {
+    fileprivate static func number(_ value: Any?) -> Double? {
         if let value = value as? Double { return value }
         if let value = value as? Int { return Double(value) }
         if let value = value as? NSNumber { return value.doubleValue }
@@ -414,11 +414,11 @@ nonisolated enum KimiLimitsParser {
 
     /// `used` (or `limit - remaining`) over `limit`, as a percent in 0...100.
     static func percent(fromDetail detail: [String: Any]) -> (percent: Double, resetDate: Date?)? {
-        guard let limit = number(detail["limit"]), limit > 0 else { return nil }
+        guard let limit = KimiUsageNormalizer.number(detail["limit"]), limit > 0 else { return nil }
         let used: Double
-        if let explicitUsed = number(detail["used"]) {
+        if let explicitUsed = KimiUsageNormalizer.number(detail["used"]) {
             used = explicitUsed
-        } else if let remaining = number(detail["remaining"]) {
+        } else if let remaining = KimiUsageNormalizer.number(detail["remaining"]) {
             used = limit - remaining
         } else {
             return nil
@@ -457,7 +457,7 @@ nonisolated enum KimiLimitsParser {
     }
 
     private static func minutes(_ window: [String: Any]) -> Double? {
-        guard let duration = number(window["duration"]),
+        guard let duration = KimiUsageNormalizer.number(window["duration"]),
               let unit = (window["timeUnit"] ?? window["time_unit"]) as? String else {
             return nil
         }
@@ -467,13 +467,6 @@ nonisolated enum KimiLimitsParser {
         return nil
     }
 
-    private static func number(_ value: Any?) -> Double? {
-        if let value = value as? Double { return value }
-        if let value = value as? Int { return Double(value) }
-        if let value = value as? NSNumber { return value.doubleValue }
-        if let value = value as? String { return Double(value.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        return nil
-    }
 }
 
 // Legacy CodexImportService kept for backward compatibility

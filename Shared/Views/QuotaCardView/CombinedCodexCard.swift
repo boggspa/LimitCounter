@@ -180,19 +180,6 @@ public struct CodexOverviewCardView: View {
         .padding(10)
     }
 
-    private func supplementalSection<Content: View>(
-        title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-            content()
-        }
-    }
-
     private var hasTelemetryContent: Bool {
         telemetrySnapshot?.hasContent == true || !usageSnapshot.balances.isEmpty
     }

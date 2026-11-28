@@ -422,10 +422,10 @@ nonisolated enum GrokLocalBillingLogReader {
         }
 
         let periodType = config.currentPeriod?.type?.uppercased() ?? ""
-        let periodStart = firstNonEmpty(config.currentPeriod?.start, config.billingPeriodStart)
-        let periodEnd = firstNonEmpty(config.currentPeriod?.end, config.billingPeriodEnd)
-        let periodStartDate = periodStart.flatMap(parseISODate)
-        let periodEndDate = periodEnd.flatMap(parseISODate)
+        let periodStart = GrokTextUtilities.firstNonEmpty(config.currentPeriod?.start, config.billingPeriodStart)
+        let periodEnd = GrokTextUtilities.firstNonEmpty(config.currentPeriod?.end, config.billingPeriodEnd)
+        let periodStartDate = periodStart.flatMap(GrokTextUtilities.parseISODate)
+        let periodEndDate = periodEnd.flatMap(GrokTextUtilities.parseISODate)
         let isWeekly = periodType.contains("WEEKLY")
             || periodDurationSeconds(start: periodStartDate, end: periodEndDate).map { $0 <= 8 * 24 * 60 * 60 } == true
         let used: Double
@@ -440,21 +440,21 @@ nonisolated enum GrokLocalBillingLogReader {
             // Let the CLI or the last observed reading supply the percentage.
             return nil
         }
-        let refreshedAtDate = entry.ts.flatMap(parseISODate) ?? now
-        let refreshedAt = isoString(refreshedAtDate)
-        let resetAt = periodEndDate.map(isoString) ?? periodEnd
+        let refreshedAtDate = entry.ts.flatMap(GrokTextUtilities.parseISODate) ?? now
+        let refreshedAt = GrokTextUtilities.isoString(refreshedAtDate)
+        let resetAt = periodEndDate.map(GrokTextUtilities.isoString) ?? periodEnd
         let windowSeconds = periodDurationSeconds(start: periodStartDate, end: periodEndDate)
 
         if isWeekly {
             return GrokUsageSnapshot(
                 usageKind: "weekly_limit",
-                weeklyLimitUsedPercent: clampedPercent(used),
-                weeklyLimitUsedDisplay: "\(compactPercent(used))%",
+                weeklyLimitUsedPercent: GrokTextUtilities.clampedPercent(used),
+                weeklyLimitUsedDisplay: "\(GrokTextUtilities.compactPercent(used))%",
                 prepaidBalanceUSD: config.prepaidBalance.map { abs($0.val) / 100 },
                 resetAt: resetAt,
                 weeklyResetAt: resetAt,
                 nextResetAt: resetAt,
-                periodStartAt: periodStartDate.map(isoString) ?? periodStart,
+                periodStartAt: periodStartDate.map(GrokTextUtilities.isoString) ?? periodStart,
                 periodEndAt: resetAt,
                 limitWindowSeconds: windowSeconds ?? 7 * 24 * 60 * 60,
                 planLabel: entry.ctx?.subscriptionTier,
@@ -465,11 +465,11 @@ nonisolated enum GrokLocalBillingLogReader {
 
         return GrokUsageSnapshot(
             usageKind: "subscription_credits",
-            creditsUsedPercent: clampedPercent(used),
-            creditsUsedDisplay: "\(compactPercent(used))%",
+            creditsUsedPercent: GrokTextUtilities.clampedPercent(used),
+            creditsUsedDisplay: "\(GrokTextUtilities.compactPercent(used))%",
             prepaidBalanceUSD: config.prepaidBalance.map { abs($0.val) / 100 },
             resetAt: resetAt,
-            periodStartAt: periodStartDate.map(isoString) ?? periodStart,
+            periodStartAt: periodStartDate.map(GrokTextUtilities.isoString) ?? periodStart,
             periodEndAt: resetAt,
             limitWindowSeconds: windowSeconds ?? 30 * 24 * 60 * 60,
             planLabel: entry.ctx?.subscriptionTier,
@@ -501,10 +501,10 @@ nonisolated enum GrokLocalBillingLogReader {
     }
 
     private static func sameBillingPeriod(_ lhs: BillingConfig, _ rhs: BillingConfig) -> Bool {
-        let lhsStart = firstNonEmpty(lhs.currentPeriod?.start, lhs.billingPeriodStart)
-        let lhsEnd = firstNonEmpty(lhs.currentPeriod?.end, lhs.billingPeriodEnd)
-        let rhsStart = firstNonEmpty(rhs.currentPeriod?.start, rhs.billingPeriodStart)
-        let rhsEnd = firstNonEmpty(rhs.currentPeriod?.end, rhs.billingPeriodEnd)
+        let lhsStart = GrokTextUtilities.firstNonEmpty(lhs.currentPeriod?.start, lhs.billingPeriodStart)
+        let lhsEnd = GrokTextUtilities.firstNonEmpty(lhs.currentPeriod?.end, lhs.billingPeriodEnd)
+        let rhsStart = GrokTextUtilities.firstNonEmpty(rhs.currentPeriod?.start, rhs.billingPeriodStart)
+        let rhsEnd = GrokTextUtilities.firstNonEmpty(rhs.currentPeriod?.end, rhs.billingPeriodEnd)
 
         guard lhsStart != nil || lhsEnd != nil,
               rhsStart != nil || rhsEnd != nil else {
@@ -516,44 +516,6 @@ nonisolated enum GrokLocalBillingLogReader {
     private static func periodDurationSeconds(start: Date?, end: Date?) -> Double? {
         guard let start, let end, end > start else { return nil }
         return end.timeIntervalSince(start)
-    }
-
-    private static func parseISODate(_ value: String) -> Date? {
-        let withFractional = ISO8601DateFormatter()
-        withFractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = withFractional.date(from: value) { return date }
-        let plain = ISO8601DateFormatter()
-        plain.formatOptions = [.withInternetDateTime]
-        return plain.date(from: value)
-    }
-
-    private static func isoString(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date)
-    }
-
-    private static func compactPercent(_ value: Double) -> String {
-        let rounded = value.rounded()
-        if abs(value - rounded) < 0.005 {
-            return String(Int(rounded))
-        }
-        return String(format: "%.1f", value)
-    }
-
-    private static func clampedPercent(_ value: Double) -> Double {
-        min(max(value, 0), 100)
-    }
-
-    private static func firstNonEmpty(_ values: String?...) -> String? {
-        for value in values {
-            guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !trimmed.isEmpty else {
-                continue
-            }
-            return trimmed
-        }
-        return nil
     }
 
     private struct BillingLogEntry: Decodable {

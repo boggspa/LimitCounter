@@ -33,7 +33,7 @@ public struct GeminiProviderClient: ProviderClient {
         var accessURL = rootURL
         var didStartAccessing = false
         if let bookmarkData,
-           let bookmarkedURL = Self.resolvedSecurityScopedURL(from: bookmarkData) {
+           let bookmarkedURL = SecurityScopedBookmarkResolver.resolvedSecurityScopedURL(from: bookmarkData) {
             accessURL = bookmarkedURL
             didStartAccessing = accessURL.startAccessingSecurityScopedResource()
             print("[GeminiProvider] Using security-scoped bookmark: \(accessURL.path)")
@@ -168,18 +168,4 @@ public struct GeminiProviderClient: ProviderClient {
         return data
     }
 
-    private static func resolvedSecurityScopedURL(from bookmarkData: Data) -> URL? {
-        var isStale = false
-        #if os(macOS)
-        let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
-        #else
-        let options: URL.BookmarkResolutionOptions = []
-        #endif
-        return try? URL(
-            resolvingBookmarkData: bookmarkData,
-            options: options,
-            relativeTo: nil,
-            bookmarkDataIsStale: &isStale
-        )
-    }
 }

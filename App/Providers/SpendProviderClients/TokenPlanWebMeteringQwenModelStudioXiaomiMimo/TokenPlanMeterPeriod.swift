@@ -612,7 +612,7 @@ enum TokenPlanConsoleAPIClient {
             let lowered = key.lowercased()
             guard insideResetObject || lowered.contains("reset"),
                   countWords.contains(where: { lowered.contains($0) }),
-                  let number = numericValue(payload[key]),
+                  let number = JSONValueParsing.numericValue(payload[key]),
                   number >= 0, number <= 50, number == number.rounded() else {
                 continue
             }
@@ -721,10 +721,10 @@ enum TokenPlanConsoleAPIClient {
         // timestamp left behind by an older plan shape cannot drag a monthly
         // account back onto the weekly meter — and so the app and the page
         // can never disagree about which figure is being shown.
-        let weeklyFraction = numericValue(payload["per1WeekPercentage"])
+        let weeklyFraction = JSONValueParsing.numericValue(payload["per1WeekPercentage"])
         let period: TokenPlanMeterPeriod = weeklyFraction != nil ? .weekly : .monthly
-        let fraction = weeklyFraction ?? numericValue(payload["per1MonthPercentage"])
-        let resetMilliseconds = numericValue(
+        let fraction = weeklyFraction ?? JSONValueParsing.numericValue(payload["per1MonthPercentage"])
+        let resetMilliseconds = JSONValueParsing.numericValue(
             payload[period == .weekly ? "per1WeekResetTime" : "per1MonthResetTime"]
         )
 
@@ -754,18 +754,10 @@ enum TokenPlanConsoleAPIClient {
         let payload = (body["data"] as? [String: Any]) ?? body
         if let cards = payload["result"] as? [Any] { return cards.count }
         if let cards = body["result"] as? [Any] { return cards.count }
-        if let cards = payload["result"] as? [String: Any], let total = numericValue(cards["total"]) {
+        if let cards = payload["result"] as? [String: Any], let total = JSONValueParsing.numericValue(cards["total"]) {
             return Int(total)
         }
         print("[TokenPlanConsoleAPI] reset-card payload keys: \(payload.keys.sorted())")
-        return nil
-    }
-
-    private static func numericValue(_ value: Any?) -> Double? {
-        if let v = value as? Double { return v }
-        if let v = value as? Int { return Double(v) }
-        if let v = value as? NSNumber { return v.doubleValue }
-        if let v = value as? String { return Double(v) }
         return nil
     }
 
