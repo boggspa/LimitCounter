@@ -109,7 +109,7 @@ Remaining >800-line files are single cohesive types (e.g.
 `ProviderClient/ClaudeOauthTokenManagement/…`, `Views/DashboardView/…`) —
 splitting those further means member-level extraction, i.e. real design work,
 not mechanical splitting. DONE via `extract_members.rb` / `extract_toplevel.rb`
-(see backlog item 5): no source file exceeds 642 lines anymore. The 700–800
+(see backlog item 5): no source file exceeds 606 lines anymore. The 700–800
 tier was then also split (SettingsView, ModelUsageDashboardView, MenuBar views,
 SyncCoordinator support types, GlassChrome, SpendProviderCredentialField's
 Mistral types, TokenPlan*, KimiProviderClient, DevinLocalStateReader,
@@ -117,8 +117,11 @@ GeminiLocalStateReader, dashboard alert/sidebar views). The 550–672 tier is
 being split now (MuseModelRate support types, DashboardReorder support views,
 TaskWraithSpendReader's DeepSeek/Cerebras clients, Muse CLI metering helpers,
 MistralProviderClient's DeepSeek spend support, ModelUsageAnalytics split into
-15 per-type files and deleted; `test_suites.sh` globs `Shared/Models/ModelUsage*.swift`
-instead of the deleted file). `test_suites.sh` now
+15 per-type files and deleted, QuotaSnapshotStore's stores, Antigravity's
+parsers/session access, ProviderSetupPolicy's member extensions;
+`test_suites.sh` globs `Shared/Models/ModelUsage*.swift`, `App/Providers/Antigravity*.swift`
+and `App/Providers/ProviderSetupPolicy*.swift` so splits can't drop files from a
+suite). `test_suites.sh` now
 globs `Shared/Views/*.swift Shared/Views/*/*.swift` instead of naming single
 files, so view splits can't drop files from a suite.
 
