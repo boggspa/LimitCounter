@@ -146,7 +146,9 @@ CodexSession +Fetching/+Normalization, MistralWebSubscriptionClient's +Parsing
 (23 members, boundary-sliced after the brace-counter mis-sliced it), Devin's
 +SnapshotAssembly, KimiUsageNormalizer's KimiLimitsParser/CodexImportService
 (fileprivate `number` promoted), OpenrouterProviderClient's models/builder split,
-ClaudeCodeLocalStateReader's +TranscriptScan;
+ClaudeCodeLocalStateReader's +TranscriptScan, MenuBarViews' overview row/metadata/
+floating panel, SyncCoordinator's ProviderSyncOutcome + SyncInternals, ModelUsageLogParser,
+QuotaResetDetector's +Outcomes (the 400–450 tier is now split too);
 `test_suites.sh` globs `Shared/Models/ModelUsage*.swift`, `App/Providers/Antigravity*.swift`
 and `App/Providers/ProviderSetupPolicy*.swift` so splits can't drop files from a
 suite). `test_suites.sh` now

@@ -25,7 +25,7 @@ TS_MODEL_USAGE=(
   Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift
   Shared/Models/ModelRateCatalog.swift
   Shared/Storage/ModelUsageLedger.swift
-  App/Providers/ModelUsageLogScanner.swift
+  App/Providers/ModelUsageLog*.swift
   App/Providers/ProviderHubUsageReader.swift
   App/Providers/ModelUsageProviderLogs.swift
   App/Views/ModelUsageDashboardData.swift
