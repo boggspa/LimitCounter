@@ -22,17 +22,51 @@ abort 'usage: extract_members.rb <file> <Type> <outfile> <members...>' unless fi
 
 lines = File.readlines(file)
 
+# code-only view of the file for brace counting: strings (incl. raw #"..."# and
+# multiline """...""") and comments blanked out, so braces inside them don't count
+def clean_lines(lines)
+  out = []
+  in_multi = false
+  lines.each do |l|
+    if in_multi
+      if l.include?('"""')
+        in_multi = false
+        l = l.sub(/^.*?"""/, '')
+      else
+        out << ''
+        next
+      end
+    end
+    while l.include?('"""')
+      head, rest = l.split('"""', 2)
+      if rest && rest.include?('"""')
+        _mid, tail = rest.split('"""', 2)
+        l = head + '""' + tail
+      else
+        l = head + '""'
+        in_multi = true
+      end
+    end
+    l = l.gsub(/#"(?:[^"#]|"(?!#))*"#/, '""')
+    l = l.gsub(/"(?:\\.|[^"\\])*"/, '""')
+    l = l.gsub(%r{//.*$}, '')
+    out << l
+  end
+  out
+end
+code = clean_lines(lines)
+
 # locate the top-level type declaration
 type_idx = lines.index { |l| l =~ /^(?:public |private |fileprivate |internal )?(?:final )?(?:struct|final class|class|enum|actor)\s+#{Regexp.escape(type)}\b/ }
 abort "type #{type} not found in #{file}" unless type_idx
 
-# find end of type (brace aware)
+# find end of type (brace aware, on the cleaned view)
 depth = 0
 started = false
 type_end = nil
-(type_idx...lines.length).each do |i|
-  depth += lines[i].count('{') - lines[i].count('}')
-  started = true if lines[i].include?('{')
+(type_idx...code.length).each do |i|
+  depth += code[i].count('{') - code[i].count('}')
+  started = true if code[i].include?('{')
   if started && depth <= 0
     type_end = i
     break
@@ -68,20 +102,20 @@ names.each do |name|
     e = nil
     j = h
     while j < type_end
-      l = lines[j]
-      if d == 0 && !l.include?('{')
-        if j > h && l =~ /^    (?:@\w+(?:\([^)]*\))?\s+)*#{MODS}#{DECL}\s/
+      cl = code[j]
+      if d == 0 && !cl.include?('{')
+        if j > h && lines[j] =~ /^    (?:@\w+(?:\([^)]*\))?\s+)*#{MODS}#{DECL}\s/
           e = j - 1
           break
         end
-        if j > h && l.strip.empty? && lines[j + 1] && lines[j + 1] =~ /^    (?:@\w+|\/\/)/
+        if j > h && lines[j].strip.empty? && lines[j + 1] && lines[j + 1] =~ /^    (?:@\w+|\/\/)/
           e = j - 1
           break
         end
         j += 1
         next
       end
-      d += l.count('{') - l.count('}')
+      d += cl.count('{') - cl.count('}')
       j += 1
       if d <= 0
         e = j - 1
@@ -143,6 +177,9 @@ end
 File.write(outfile, header.join + "\n// MARK: - #{type} (extension)\n\nextension #{type} {\n" + moved.join + "}\n")
 
 File.write(file, lines.join)
+if moved_text.scan(/^\s*#if/).length != moved_text.scan(/^\s*#endif/).length
+  puts "  WARNING: moved blocks contain an unbalanced #if/#endif — wrap the extension body accordingly"
+end
 puts "#{file}: moved #{ranges.length} blocks (#{ranges.map { |r| r.last - r.first + 1 }.sum} lines) -> #{outfile}"
 puts "  promoted in main file: #{promoted.join(', ')}" unless promoted.empty?
 puts "  moved members: #{names.join(', ')}"
