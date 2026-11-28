@@ -144,7 +144,9 @@ deleted (both were in both targets), ProviderSetupModel's page/health/banner typ
 CodexTelemetry +Parsing split into Records/Tokens/Classify extensions and deleted,
 CodexSession +Fetching/+Normalization, MistralWebSubscriptionClient's +Parsing
 (23 members, boundary-sliced after the brace-counter mis-sliced it), Devin's
-+SnapshotAssembly;
++SnapshotAssembly, KimiUsageNormalizer's KimiLimitsParser/CodexImportService
+(fileprivate `number` promoted), OpenrouterProviderClient's models/builder split,
+ClaudeCodeLocalStateReader's +TranscriptScan;
 `test_suites.sh` globs `Shared/Models/ModelUsage*.swift`, `App/Providers/Antigravity*.swift`
 and `App/Providers/ProviderSetupPolicy*.swift` so splits can't drop files from a
 suite). `test_suites.sh` now
