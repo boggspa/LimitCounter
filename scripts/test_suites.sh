@@ -199,7 +199,7 @@ suite__quota_signal_merge() {
 
 suite__sign_in_browser() {
   FLAGS=(-enable-testing)
-  SOURCES=(App/Views/SignInBrowser.swift Tests/SignInBrowserTests.swift)
+  SOURCES=(App/Views/SignInBrowser*.swift Tests/SignInBrowserTests.swift)
   FRAMEWORKS=(AppKit WebKit)
 }
 

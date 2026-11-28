@@ -290,6 +290,5 @@ extension CursorProviderClient {
         }
         return isDirectory.boolValue
     }
-
     #endif
 }

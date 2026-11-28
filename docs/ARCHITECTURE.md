@@ -175,7 +175,18 @@ ModelUsageLedger's ModelUsageArchiveStore, CombinedCodexCard's RefreshHaloOverla
 SnapshotBalanceListView/SnapshotMetricViews, MockData's +MoreSnapshots,
 ProviderDetailView's +Sections with `accent`/`resetLedger` promoted from private;
 `test_suites.sh` now globs `Shared/Storage/ModelUsage*.swift` and
-`Shared/Models/MockData*.swift`);
+`Shared/Models/MockData*.swift`); the 331–352 tier is now split too
+(ModelUsageDashboardView's StackBar/TokenChart/Heatmap/SummaryCard,
+MenuBarController's MenuBarFloatingPanel/MenuBarMiniViews, SignInBrowser's
++Delegates/+Popup/+SiteInfo/+View with SignInWebView/SignInPopupWindow promoted
+from private, ClaudeKeychainStore's +KeychainIO with `account` promoted,
+ProviderSetupModel's +Lifecycle/+Drafts/+Persisting with the `@Published
+private(set)` setters relaxed to internal, TokenPlanWebClient's +Parsing;
+`test_suites.sh` now globs `App/Views/SignInBrowser*.swift`). Note: the
+member-splitter's append path must use block-form `sub` — string-form
+interprets `\\` in moved regex literals; and appends must insert before the
+last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
+members.
 `test_suites.sh` globs `Shared/Models/ModelUsage*.swift`, `App/Providers/Antigravity*.swift`
 and `App/Providers/ProviderSetupPolicy*.swift` so splits can't drop files from a
 suite). `test_suites.sh` now

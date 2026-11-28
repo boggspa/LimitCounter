@@ -73,7 +73,7 @@ nonisolated struct ClaudeKeychainStore {
         ClaudeConfigDirKeychain.realHomeDirectory() + "/.claude"
     }
 
-    private static var account: String { NSUserName() }
+    static var account: String { NSUserName() }
 
     /// Our own item, read silently. It was written by this app, so a silent
     /// read works — unless a differently signed build (a development build
@@ -97,22 +97,6 @@ nonisolated struct ClaudeKeychainStore {
         )
     }
 
-    private static func modificationDate(service: String) -> Date? {
-        var query: [String: Any] = [
-            kSecClass as String:            kSecClassGenericPassword,
-            kSecAttrService as String:      service,
-            kSecAttrAccount as String:      account,
-            kSecReturnAttributes as String: true,
-            kSecMatchLimit as String:       kSecMatchLimitOne
-        ]
-        ClaudeCodeKeychainNoUIQuery.apply(to: &query)
-        var item: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let attributes = item as? [String: Any] else {
-            return nil
-        }
-        return attributes[kSecAttrModificationDate as String] as? Date
-    }
 
     /// Reads Claude Code's current credential payload.
     ///
@@ -168,57 +152,7 @@ nonisolated struct ClaudeKeychainStore {
         return .unavailable
     }
 
-    private static func read(service: String, route: ClaudeCodeKeychainReadRoute) async -> Data? {
-        switch route {
-        case .securityTool:
-            switch await ClaudeCodeSecurityToolReader.read(service: service, account: account) {
-            case .payload(let data):
-                return data
-            case .itemNotFound:
-                ClaudeOAuthLog.info("\(ClaudeCodeSecurityToolReader.executablePath) found no item named \(service) for this user")
-                return nil
-            case .failed(let reason):
-                ClaudeOAuthLog.error("Reading \(service) through the security tool failed: \(reason)")
-                return nil
-            }
-        case .inProcessSilent:
-            return readData(service: service, interactive: false)
-        case .inProcessInteractive:
-            return readData(service: service, interactive: true)
-        case .plaintextFile:
-            return nil
-        }
-    }
 
-    /// `<config dir>/.credentials.json`, the CLI's own plaintext fallback. Only
-    /// reachable inside the folder grant the user gave this account.
-    private func readPlaintextFallbackData() -> Data? {
-        guard let fileURL = plaintextFallbackURL else { return nil }
-        var scopedURL: URL?
-        if let bookmarkData {
-            var isStale = false
-            #if os(macOS)
-            let options: URL.BookmarkResolutionOptions = [.withSecurityScope]
-            #else
-            let options: URL.BookmarkResolutionOptions = []
-            #endif
-            scopedURL = try? URL(
-                resolvingBookmarkData: bookmarkData,
-                options: options,
-                relativeTo: nil,
-                bookmarkDataIsStale: &isStale
-            )
-        }
-        let didStart = scopedURL?.startAccessingSecurityScopedResource() ?? false
-        defer { if didStart { scopedURL?.stopAccessingSecurityScopedResource() } }
-        let resolvedURL = scopedURL.map { $0.appendingPathComponent(".credentials.json") } ?? fileURL
-        guard let data = try? Data(contentsOf: resolvedURL),
-              data.count <= 64 * 1024,
-              (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] != nil else {
-            return nil
-        }
-        return data
-    }
 
     static func credentials(fromKeychainPayloadData data: Data) -> ClaudeOAuthCredentials? {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -242,50 +176,6 @@ nonisolated struct ClaudeKeychainStore {
         )
     }
 
-    /// One `SecItemCopyMatching` for the item's data. A non-interactive read
-    /// fails with `errSecInteractionNotAllowed` where macOS would have asked.
-    private static func readData(service: String, interactive: Bool) -> Data? {
-        var query: [String: Any] = [
-            kSecClass as String:       kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String:  true,
-            kSecMatchLimit as String:  kSecMatchLimitOne
-        ]
-        if !interactive {
-            ClaudeCodeKeychainNoUIQuery.apply(to: &query)
-        }
-        var item: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        guard status == errSecSuccess else {
-            if status != errSecItemNotFound {
-                let detail = SecCopyErrorMessageString(status, nil) as String? ?? "Unknown Keychain error"
-                ClaudeOAuthLog.info("\(interactive ? "Interactive" : "Silent") read of \(service) failed: OSStatus \(status) (\(detail))")
-            }
-            return nil
-        }
-        return item as? Data
-    }
-
-    /// Writes the credential to **our own** mirror item, dropping the refresh
-    /// token on the way in. Returns true on success.
-    ///
-    /// Two deliberate restrictions are baked into the signature:
-    ///
-    /// * The service is not a parameter. Limit Counter must never write
-    ///   Claude Code's item: a cross-app write resets that item's keychain
-    ///   grant, and the CLI — which shells out to `security
-    ///   find-generic-password` several times a minute — then has to ask for
-    ///   the login keychain password on every one of those reads.
-    /// * The refresh token is stripped. Claude Code owns renewal, so a second
-    ///   copy of the long-lived secret buys nothing and would give a future
-    ///   code path something to renew with, which is how the two copies of
-    ///   the lineage started fighting in the first place.
-    ///
-    /// The write never prompts either: if macOS would ask before letting this
-    /// build update an item another build of the app wrote, the item is
-    /// replaced instead.
-    @discardableResult
     func writeBackup(_ creds: ClaudeOAuthCredentials) -> Bool {
         let payload: [String: Any] = ["claudeAiOauth": creds.mirrorPayload]
         guard let data = try? JSONSerialization.data(withJSONObject: payload) else {
@@ -326,17 +216,5 @@ nonisolated struct ClaudeKeychainStore {
         return false
     }
 
-    private static func addBackup(attributes: [String: Any], data: Data) -> Bool {
-        var addQuery = attributes
-        addQuery[kSecValueData as String] = data
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
-        guard addStatus == errSecSuccess else {
-            let detail = SecCopyErrorMessageString(addStatus, nil) as String? ?? "Unknown Keychain error"
-            print("[ClaudeKeychainStore] SecItemAdd for the mirror failed: OSStatus \(addStatus) (\(detail))")
-            return false
-        }
-        return true
-    }
 }
 
