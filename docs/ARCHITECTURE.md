@@ -114,7 +114,10 @@ a single SwiftUI view body, `ProviderCredentialView+StandardConfigBody.swift`);
 the 450–604 tier is being split now (MuseSubscriptionWebReading's cache/page-reader,
 CloudAlertPayload's kind/publication/builder, Ollama's parser extension,
 CredentialImportService's detection/import/Devin extensions, TelemetryParseCache's
-types/disk extensions).
+types/disk extensions, UsageAnalytics split into 8 per-type files and deleted,
+ProviderSetupCanvas's pages, ChatGPTLocal's state reader, MetaProviderClient's
+Meters/Probing extensions, MistralProviderClient's Assembly extension — extracted
+`#if os(macOS)` blocks get their own closing `#endif` in the new file).
 The 700–800
 tier was then also split (SettingsView, ModelUsageDashboardView, MenuBar views,
 SyncCoordinator support types, GlassChrome, SpendProviderCredentialField's
