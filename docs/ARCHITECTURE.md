@@ -204,7 +204,13 @@ TransparentWindowConfigurator, PersistentImportedBrowserSessions into
 BrowserMeterResult/BrowserSessionRefreshPolicy/BrowserMeterRefreshStore/
 ImportedSessionPageReader, CursorProviderClient+UsageParsing's +UsageResponse,
 SupplementalStats' +Types, MetaProviderClient's big fetchSnapshot overload into
-+Fetch with `museCliProbe` promoted). Note: the
++Fetch with `museCliProbe` promoted); the 260–307 tier is now split too
+(MistralProviderClient+Assembly's nested +AssemblyTypes, DevinLocalStateReader's
++DB, ModelRateCatalog's +Routing, CursorProviderClient+LocalStateDB's
++LocalStateJWT/+LocalStatePaths (guard re-balanced after the split),
+UserSelectableTrioLockScreen's +Views (`#if os(iOS)` re-wrapped)/
+SelectQuotaTrioRowBuilder, ProviderSetupProviderPage's +Accounts/+Copy with
+`@State private` promoted). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
