@@ -110,14 +110,21 @@ Remaining >800-line files are single cohesive types (e.g.
 splitting those further means member-level extraction, i.e. real design work,
 not mechanical splitting. DONE via `extract_members.rb` / `extract_toplevel.rb`
 (see backlog item 5): no source file exceeds 604 lines anymore (the largest is
-a single SwiftUI view body, `ProviderCredentialView+StandardConfigBody.swift`);
-the 450–604 tier is being split now (MuseSubscriptionWebReading's cache/page-reader,
+a single SwiftUI view body, `ProviderCredentialView+StandardConfigBody.swift`).
+The 550–672 tier is fully split; the 450–604 tier is nearly done (see below).
+Gotchas encoded in the tooling: extracted `#if os(macOS)`-wrapped decls need their
+own closing `#endif` in the new file; member-level `private` must be promoted when
+moved code is called cross-file; stored properties can't live in extensions
+(name-colliding `var`/`func` pairs need a manual move-back); brace-counting alone
+mis-slices bodies with unbalanced-looking literals — slice by member boundaries
+instead. `scripts/refactor/extract_ext_members.rb` covers extension-only files.
+
+The 450–604 tier: MuseSubscriptionWebReading's cache/page-reader,
 CloudAlertPayload's kind/publication/builder, Ollama's parser extension,
 CredentialImportService's detection/import/Devin extensions, TelemetryParseCache's
 types/disk extensions, UsageAnalytics split into 8 per-type files and deleted,
 ProviderSetupCanvas's pages, ChatGPTLocal's state reader, MetaProviderClient's
-Meters/Probing extensions, MistralProviderClient's Assembly extension — extracted
-`#if os(macOS)` blocks get their own closing `#endif` in the new file).
+Meters/Probing extensions, MistralProviderClient's Assembly extension,
 The 700–800
 tier was then also split (SettingsView, ModelUsageDashboardView, MenuBar views,
 SyncCoordinator support types, GlassChrome, SpendProviderCredentialField's
@@ -133,7 +140,11 @@ files and deleted, OllamaWeeklyResetStore, MetaProviderClient's URL/parse helper
 KimiOAuthRefreshCoordinator's refresh internals + KimiLocalTranscriptReader,
 KimiProviderClient's Fetching/Auth/LocalEvents extensions, ProviderDetailView's
 analytics subviews, ProviderID/ProviderAccounts split into 8 per-type files and
-deleted (both were in both targets);
+deleted (both were in both targets), ProviderSetupModel's page/health/banner types,
+CodexTelemetry +Parsing split into Records/Tokens/Classify extensions and deleted,
+CodexSession +Fetching/+Normalization, MistralWebSubscriptionClient's +Parsing
+(23 members, boundary-sliced after the brace-counter mis-sliced it), Devin's
++SnapshotAssembly;
 `test_suites.sh` globs `Shared/Models/ModelUsage*.swift`, `App/Providers/Antigravity*.swift`
 and `App/Providers/ProviderSetupPolicy*.swift` so splits can't drop files from a
 suite). `test_suites.sh` now

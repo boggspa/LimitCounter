@@ -24,3 +24,23 @@ nonisolated func persistImportedCookieHeader(
 /// it. Filed under the provider alone, a second account's rotation replaced
 /// the first account's session with its own.
 
+
+// MARK: - persistImportedCookieHeader
+
+nonisolated func persistImportedCookieHeader(
+    _ cookieHeader: String,
+    account: ProviderAccountKey,
+    field: String
+) async -> Bool {
+    await MainActor.run {
+        let didPersist = KeychainService.shared.updateExtraFields(
+            [field: cookieHeader],
+            for: account
+        )
+        if !didPersist {
+            print("[ImportedCookieHeader] Failed to persist rotated cookies for \(account.rawValue)")
+        }
+        return didPersist
+    }
+}
+
