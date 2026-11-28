@@ -210,7 +210,12 @@ SupplementalStats' +Types, MetaProviderClient's big fetchSnapshot overload into
 +LocalStateJWT/+LocalStatePaths (guard re-balanced after the split),
 UserSelectableTrioLockScreen's +Views (`#if os(iOS)` re-wrapped)/
 SelectQuotaTrioRowBuilder, ProviderSetupProviderPage's +Accounts/+Copy with
-`@State private` promoted). Note: the
+`@State private` promoted); the 235–298 tier is now split too
+(MistralProviderClient+Assembly's +MeterAssembly, LLMActivityHeatmapView's
++Internals with stored lets promoted from private, ModelUsageLogScanner's
++Parsing, MistralVibeUsageReader's +Models/+Helpers,
+MistralVibeBudgetResolver's MistralAnchorWatermarkStore/+Legacy,
+TelemetryParseCache+Disk's +DiskIO/+DiskLoad). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
