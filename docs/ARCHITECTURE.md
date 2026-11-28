@@ -195,7 +195,16 @@ private models into +Models + GeminiQuotaCache, LLMActivityHeatmapView's
 now split too (LockScreenMeterStackWidget's +Rows re-wrapped in `#if os(iOS)`,
 ActivityHeatmapWidget's +Grid, SettingsView's +CloudSyncDebug/+Rows,
 DashboardView+iPad's +iPadViews, QuotaSnapshot+Derived's +With,
-CloudKitSyncService+Publishing's +StatusRecords). Note: the
+CloudKitSyncService+Publishing's +StatusRecords); the 260–331 tier is now split
+too (DashboardView's +Shell with an orphaned `@ViewBuilder` re-attached — the
+splitter now carries attribute lines with their member, GlassChromeAdditions
+deleted into GlassChromeViewExtensions/GlassBackingMaterial
+(`fileprivate anyStyle` promoted)/LiquidGlassCardModifier/GlassCardContainer/
+TransparentWindowConfigurator, PersistentImportedBrowserSessions into
+BrowserMeterResult/BrowserSessionRefreshPolicy/BrowserMeterRefreshStore/
+ImportedSessionPageReader, CursorProviderClient+UsageParsing's +UsageResponse,
+SupplementalStats' +Types, MetaProviderClient's big fetchSnapshot overload into
++Fetch with `museCliProbe` promoted). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
