@@ -220,9 +220,8 @@ suite__widget_account_parity() {
     Shared/Models/ModelUsageAnalytics.swift
     Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift
     Shared/Storage/ModelUsageLedger.swift
-    Shared/Views/GlassChrome.swift
-    Shared/Views/QuotaCardView/*.swift Shared/Views/QuotaCardView/*/*.swift
-    Shared/Views/LLMActivityHeatmapView.swift
+    Shared/Views/*.swift Shared/Views/*/*.swift
+
     Widget/QuotaTimelineProvider/*.swift Widget/QuotaTimelineProvider/*/*.swift
     Tests/WidgetAccountParityTests.swift
   )

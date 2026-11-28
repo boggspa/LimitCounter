@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 
 /// Model-usage colours: TaskWraith's model-catalogue brand accents, neutral where it has none.
-private enum UsageColor {
+enum UsageColor {
     static let neutral = Color.white.opacity(0.55)
 
     static func provider(_ identity: String?) -> Color {
@@ -12,12 +12,12 @@ private enum UsageColor {
 }
 
 struct ModelUsageDashboardView: View {
-    @EnvironmentObject private var appState: AppStateStore
-    @State private var selectedSource = ""
-    @State private var selectedModel = ""
-    @State private var window: ModelUsageWindow = .month
-    @State private var showRates = false
-    @State private var rateSearch = ""
+    @EnvironmentObject var appState: AppStateStore
+    @State var selectedSource = ""
+    @State var selectedModel = ""
+    @State var window: ModelUsageWindow = .month
+    @State var showRates = false
+    @State var rateSearch = ""
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
@@ -66,431 +66,16 @@ struct ModelUsageDashboardView: View {
         .onChange(of: selectedSource) { _ in selectedModel = "" }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 8) {
-                Text("Model usage").font(.system(size: 13, weight: .bold))
-                Spacer(minLength: 4)
-                if appState.isIndexingModelUsage { ProgressView().controlSize(.mini) }
-            }
-            if let status = appState.modelUsageStatus {
-                Text(status).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(2)
-            }
-            if let error = appState.modelUsageSyncError {
-                Label(error, systemImage: "icloud.slash").font(.system(size: 9)).foregroundStyle(.orange)
-            }
-        }
-    }
-
-    private var emptyState: some View {
-        StackCard(accent: .white) {
-            StackSection(title: "No history yet", caption: "Collected on Mac · iCloud to iPhone") {
-                Text("Connect Codex, Claude, Grok, Gemini, Kimi or Mistral Vibe in Providers, or TaskWraith in Settings.")
-                    .font(.system(size: 10)).foregroundStyle(.secondary)
-                Button("Refresh") { appState.refreshModelUsage() }
-                    .controlSize(.small).disabled(appState.isIndexingModelUsage)
-            }
-        }
-    }
-
-    private func perSourceBody(data: ModelUsageInsightData, source: ModelUsageInsightSource, totals: ModelUsageInsightTotals,
-                               entries: [ModelUsageInsightEntry], chartRows: [ModelUsageRollup], now: Date, accent: Color) -> some View {
-        Group {
-            StackCard(accent: accent) {
-                summary(source, totals: totals, models: Set(entries.filter { $0.tokens.total > 0 }.map(\.model)).count, accent: accent)
-                StackDivider()
-                tokenMix(totals, accent: accent)
-                StackDivider()
-                models(data, source: source.id, now: now)
-                if let snapshot = appState.snapshots.first(where: { $0.providerID == source.provider }) {
-                    StackDivider()
-                    quota(snapshot)
-                }
-            }
-            StackCard(accent: accent) { windows(data, source: source.id, now: now) }
-            StackCard(accent: accent) {
-                ModelUsageTokenChart(rows: chartRows, window: window, now: now, aggregate: false)
-                StackDivider()
-                if source.local {
-                    ModelUsageActivityGrid(rows: chartRows, now: now)
-                } else {
-                    Text("Provider buckets · two-hour activity needs local logs").font(.system(size: 9)).foregroundStyle(.secondary)
-                }
-                StackDivider()
-                ModelUsageYearGrid(rows: chartRows, now: now)
-            }
-        }
-    }
-
-    private func aggregateBody(data: ModelUsageInsightData, totals: ModelUsageInsightTotals, chartRows: [ModelUsageRollup],
-                               now: Date, hasLocal: Bool, accent: Color) -> some View {
-        Group {
-            StackCard(accent: accent) {
-                summaryAll(totals, accent: accent)
-                StackDivider()
-                tokenMix(totals, accent: accent)
-                StackDivider()
-                models(data, source: "", now: now)
-            }
-            // The windows card totals one source per cell; the aggregate mixes exact and ranged records, so the cell totals cannot be priced uniformly.
-            StackCard(accent: accent) {
-                ModelUsageTokenChart(rows: chartRows, window: window, now: now, aggregate: true)
-                StackDivider()
-                if hasLocal {
-                    let activityRows = chartRows.filter { row in
-                        (data.sources.first { $0.id == row.source }?.local == true) || row.seconds <= 7200
-                    }
-                    ModelUsageActivityGrid(rows: activityRows, now: now)
-                } else {
-                    Text("Provider buckets · two-hour activity needs local logs").font(.system(size: 9)).foregroundStyle(.secondary)
-                }
-                StackDivider()
-                ModelUsageYearGrid(rows: chartRows, now: now)
-            }
-        }
-    }
-
-    private func controls(data: ModelUsageInsightData, source: String) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) {
-                sourceMenu(data: data)
-                modelMenu(data: data, source: source)
-                Spacer(minLength: 4)
-                windowPicker
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    sourceMenu(data: data)
-                    modelMenu(data: data, source: source)
-                }
-                windowPicker
-            }
-            VStack(alignment: .leading, spacing: 5) {
-                sourceMenu(data: data)
-                modelMenu(data: data, source: source)
-                windowPicker
-            }
-        }
-        .controlSize(.small)
-        .help("All sources adds every retained record; overlapping sources may count the same requests more than once. Pick a source for its own accounting.")
-    }
-
-    private var windowPicker: some View {
-        Picker("Time window", selection: $window) {
-            ForEach(ModelUsageWindow.allCases) { Text($0.rawValue).tag($0) }
-        }.pickerStyle(.segmented).labelsHidden().fixedSize()
-    }
-
-    private func sourceMenu(data: ModelUsageInsightData) -> some View {
-        Picker("Source", selection: $selectedSource) {
-            Text("All sources").tag("")
-            ForEach(data.sources) { Text($0.title).tag($0.id) }
-        }.pickerStyle(.menu).labelsHidden().fixedSize()
-    }
-
-    private func modelMenu(data: ModelUsageInsightData, source: String) -> some View {
-        Picker("Model", selection: $selectedModel) {
-            Text("All models").tag("")
-            ForEach(Array(Set(data.entries.filter { (source.isEmpty || $0.source == source) && $0.tokens.total > 0 }.map(\.model))).sorted(), id: \.self) {
-                Text($0).tag($0)
-            }
-        }.pickerStyle(.menu).labelsHidden().fixedSize()
-    }
-
-    private func summary(_ source: ModelUsageInsightSource, totals: ModelUsageInsightTotals, models: Int, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                SourceMark(provider: source.provider, accent: accent)
-                Text(source.title).font(.system(size: 13, weight: .bold)).lineLimit(1)
-                Spacer(minLength: 4)
-                Text("\(window.rawValue) · \(models) \(models == 1 ? "model" : "models")").font(stackCaption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            let observed = [source.first, source.last].compactMap { $0?.formatted(date: .abbreviated, time: .omitted) }
-            Text(([source.detail] + (observed.isEmpty ? [] : [observed.joined(separator: " – ")])).joined(separator: " · "))
-                .font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(2)
-            if let issue = source.issue { Text(issue).font(.system(size: 9)).foregroundStyle(.orange) }
-            if totals.inferredTokens > 0 {
-                StackRow(label: "Measured tokens", value: ModelUsageFormat.tokens(totals.measuredTokens))
-                StackRow(label: "Estimated tokens", detail: "inferred, not reported", value: ModelUsageFormat.tokens(totals.inferredTokens))
-            } else {
-                StackRow(label: "Tokens", value: ModelUsageFormat.tokens(totals.tokens.total))
-            }
-            StackRow(label: "Requests", detail: totals.runs <= 0 || totals.runs >= totals.requests ? nil : "incl. \(ModelUsageFormat.tokens(totals.runs)) whole runs",
-                     value: ModelUsageFormat.requests(totals.requests, runs: totals.runs))
-            StackRow(label: "Cache hits", detail: "of prompt tokens", value: totals.cacheShare.formatted(.percent.precision(.fractionLength(1))))
-            StackRow(label: "API equivalent", detail: estimateFootnote(totals), value: ModelUsageFormat.estimate(totals), valueColor: accent)
-            if let cost = totals.actualUSD {
-                StackRow(label: "Reported spend", detail: "billed by provider", value: ModelUsageFormat.money(cost))
-            }
-            if let cost = totals.reportedEstimateUSD {
-                StackRow(label: "Card estimate", detail: "card's method · not billed", value: ModelUsageFormat.money(cost))
-            }
-        }
-        .help("Blank cells mean no recorded usage, not proof of no activity.")
-    }
-
-    private func summaryAll(_ totals: ModelUsageInsightTotals, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                Text("All sources").font(.system(size: 13, weight: .bold))
-                Spacer(minLength: 4)
-            }
-            StackRow(label: "Total tokens", value: ModelUsageFormat.tokens(totals.tokens.total))
-            StackRow(label: "Prompt incl. cache", value: ModelUsageFormat.tokens(totals.tokens.prompt))
-            StackRow(label: "Output", value: ModelUsageFormat.tokens(totals.tokens.output))
-            StackRow(label: "Fresh input", value: ModelUsageFormat.tokens(totals.tokens.input))
-            StackRow(label: "Cache read", value: ModelUsageFormat.tokens(totals.tokens.cacheRead))
-            StackRow(label: "Cache write", value: ModelUsageFormat.tokens(totals.tokens.cacheWrite))
-            if totals.inferredTokens > 0 {
-                StackRow(label: "Inferred", detail: "estimated, not reported", value: ModelUsageFormat.tokens(totals.inferredTokens))
-            }
-            StackRow(label: "Requests", detail: totals.runs <= 0 || totals.runs >= totals.requests ? nil : "incl. \(ModelUsageFormat.tokens(totals.runs)) whole runs",
-                     value: ModelUsageFormat.requests(totals.requests, runs: totals.runs))
-            StackRow(label: "Runs", value: ModelUsageFormat.tokens(totals.runs))
-            StackRow(label: "API equivalent", detail: estimateFootnote(totals), value: ModelUsageFormat.estimate(totals), valueColor: accent)
-            StackRow(label: "Reported spend", detail: "billed by providers", value: ModelUsageFormat.money(totals.actualUSD))
-            StackRow(label: "Cache share", value: totals.cacheShare.formatted(.percent.precision(.fractionLength(1))))
-            StackRow(label: "Coverage", value: totals.coverage.formatted(.percent.precision(.fractionLength(1))))
-            StackRow(label: "Range coverage", value: totals.rangeCoverage.formatted(.percent.precision(.fractionLength(1))))
-            StackRow(label: "Measured tokens", value: ModelUsageFormat.tokens(totals.measuredTokens))
-            Text("All sources · \(window.rawValue) · sources may overlap").font(.system(size: 9)).foregroundStyle(.secondary)
-        }
-        .help("Blank cells mean no recorded usage, not proof of no activity.")
-    }
-
-    private func estimateFootnote(_ totals: ModelUsageInsightTotals) -> String {
-        let percent = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
-        var text = "not billed · \(totals.coverage.formatted(percent)) exact"
-        if totals.rangedTokens > 0 { text += " · \(totals.rangeCoverage.formatted(percent)) bounded" }
-        return text
-    }
-
-    private func tokenMix(_ totals: ModelUsageInsightTotals, accent: Color) -> some View {
-        let parts: [(String, Double, Color)] = [
-            ("Fresh input", totals.tokens.input, accent), ("Cache read", totals.tokens.cacheRead, accent.opacity(0.55)),
-            ("Cache write", totals.tokens.cacheWrite, accent.opacity(0.3)), ("Output", totals.tokens.output, Color.white.opacity(0.8))
-        ] + (totals.tokens.unsplit > 0 ? [("Breakdown unavailable", totals.tokens.unsplit, Color.gray.opacity(0.45))] : [])
-        return StackSection(title: "Token mix", caption: "\(window.rawValue) · reasoning within output") {
-            GeometryReader { geometry in
-                let shown = parts.filter { $0.1 > 0 }
-                let gaps = CGFloat(2 * max(0, shown.count - 1))
-                HStack(spacing: 2) {
-                    ForEach(shown.indices, id: \.self) { index in
-                        Rectangle().fill(shown[index].2)
-                            .frame(width: max(1, (geometry.size.width - gaps) * shown[index].1 / max(1, totals.tokens.total)))
-                    }
-                }.clipShape(Capsule())
-            }.frame(height: 4).accessibilityHidden(true)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], alignment: .leading, spacing: 3) {
-                ForEach(parts.indices, id: \.self) { index in
-                    HStack(spacing: 5) {
-                        Circle().fill(parts[index].2).frame(width: 6, height: 6)
-                        Text(parts[index].0).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(ModelUsageFormat.tokens(parts[index].1)).font(.system(size: 10, weight: .bold)).monospacedDigit()
-                    }
-                }
-            }
-            if totals.tokens.reasoning > 0 || totals.tokens.unsplit > 0 {
-                Text([totals.tokens.reasoning > 0 ? "\(ModelUsageFormat.tokens(totals.tokens.reasoning)) reasoning in output" : nil,
-                      totals.tokens.unsplit > 0 ? "total-only records priced as a range" : nil].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 9)).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func models(_ data: ModelUsageInsightData, source: String, now: Date) -> some View {
-        let rows = data.selected(source: source, window: window, now: now)
-        let groups = Dictionary(grouping: rows.filter { $0.tokens.total > 0 }, by: \.model)
-            .map { (model: $0.key, rows: $0.value, total: ModelUsageInsightTotals($0.value)) }
-            .sorted { $0.total.tokens.total > $1.total.tokens.total }
-        let total = rows.reduce(0) { $0 + $1.tokens.total }
-        return StackSection(title: "Models", caption: "\(window.rawValue) · share of selection") {
-            ForEach(groups, id: \.model) { item in
-                // Aggregate: pick the source behind most of this model's tokens so each row wears a meaningful hue.
-                let dominant = Dictionary(grouping: item.rows, by: \.source)
-                    .mapValues { group in group.reduce(0) { $0 + $1.tokens.total } }
-                    .sorted { lhs, rhs in
-                        if lhs.value != rhs.value { return lhs.value > rhs.value }
-                        return lhs.key < rhs.key
-                    }
-                    .first?.key ?? source
-                let color = UsageColor.provider(ModelUsageDisplayIdentity.provider(model: item.model, source: dominant))
-                let share = item.total.tokens.total / max(1, total)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 8) {
-                        Circle().fill(color).frame(width: 6, height: 6)
-                        Text(item.model).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
-                        Spacer(minLength: 6)
-                        Text(ModelUsageFormat.estimate(item.total)).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-                        Text(ModelUsageFormat.tokens(item.total.tokens.total)).font(.system(size: 11, weight: .bold)).monospacedDigit()
-                            .frame(minWidth: 42, alignment: .trailing)
-                    }
-                    StackBar(fraction: share, color: color)
-                }
-                .help("\(share.formatted(.percent.precision(.fractionLength(1)))) of selection · \(ModelUsageFormat.tokens(item.total.tokens.prompt)) in incl. cache · \(ModelUsageFormat.tokens(item.total.tokens.output)) out · \(ModelUsageFormat.requests(item.total.requests, runs: item.total.runs))")
-            }
-            if groups.isEmpty { Text("No model tokens in this window").font(.system(size: 9)).foregroundStyle(.secondary) }
-            DisclosureGroup("Compare sources") {
-                ForEach(data.sources) { item in
-                    let totals = ModelUsageInsightTotals(data.selected(source: item.id, window: window, now: now))
-                    HStack(spacing: 8) {
-                        SourceMark(provider: item.provider, accent: UsageColor.provider(data.brand(of: item, window: window, now: now)))
-                        Text(item.title).font(.system(size: 10, weight: .semibold)).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(ModelUsageFormat.estimate(totals)).font(.system(size: 10, weight: .medium)).monospacedDigit().foregroundStyle(.secondary)
-                        Text(ModelUsageFormat.tokens(totals.tokens.total)).font(.system(size: 10, weight: .bold)).monospacedDigit()
-                    }
-                }
-                Text("Sources can overlap; the totals above add them as-is.").font(.system(size: 9)).foregroundStyle(.secondary)
-            }.font(.system(size: 10, weight: .semibold))
-        }
-    }
-
-    private func quota(_ snapshot: QuotaSnapshot) -> some View {
-        let color = UsageColor.provider(snapshot.providerID.rawValue)
-        return StackSection(title: "Quota", caption: snapshot.displayName) {
-            if snapshot.summaryWindows.isEmpty {
-                Text("No quota windows reported").font(.system(size: 9)).foregroundStyle(.secondary)
-            }
-            ForEach(snapshot.compactSummaryWindows) { quota in
-                VStack(alignment: .leading, spacing: 3) {
-                    StackRow(label: quota.label, detail: quota.resetDate.map { "Resets \($0.absoluteResetString)" }, value: quota.leadingValueText)
-                    if quota.total != nil { StackBar(fraction: quota.fractionUsed, color: color) }
-                }
-            }
-            if !snapshot.stats.isEmpty {
-                DisclosureGroup("More telemetry (\(snapshot.stats.count))") {
-                    ForEach(snapshot.stats) { stat in
-                        StackRow(label: stat.label, value: "\(ModelUsageFormat.tokens(stat.value)) \(stat.unit)")
-                    }
-                }.font(.system(size: 10, weight: .semibold))
-            }
-        }
-    }
-
-    private func windows(_ data: ModelUsageInsightData, source: String, now: Date) -> some View {
-        let byModel = Dictionary(grouping: data.entries.filter { $0.source == source && $0.tokens.total > 0 && $0.end > now.addingTimeInterval(-90 * 86400) }, by: \.model)
-        let models = byModel.keys.sorted()
-        return StackSection(title: "Windows", caption: "tokens · API equivalent") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
-                    GridRow {
-                        Text("Model").frame(width: 140, alignment: .leading)
-                        ForEach(ModelUsageWindow.allCases) { Text($0.rawValue).frame(width: 72, alignment: .trailing) }
-                    }.font(stackCaption).foregroundStyle(.secondary)
-                    ForEach(models, id: \.self) { model in
-                        GridRow(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(model).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                                if model == "Unknown model" { Text("Unattributed").font(.system(size: 9)).foregroundStyle(.orange) }
-                            }.frame(width: 140, alignment: .leading)
-                            ForEach(ModelUsageWindow.allCases) { period in
-                                let rows = (byModel[model] ?? []).filter { ModelUsageInsightData.contains($0, window: period, now: now) }
-                                let totals = ModelUsageInsightTotals(rows)
-                                VStack(alignment: .trailing, spacing: 0) {
-                                    Text(rows.isEmpty ? "—" : ModelUsageFormat.tokens(totals.tokens.total)).font(.system(size: 11, weight: .bold))
-                                    Text(ModelUsageFormat.estimate(totals)).font(.system(size: 9)).foregroundStyle(.secondary)
-                                }.monospacedDigit().frame(width: 72, alignment: .trailing)
-                            }
-                        }
-                    }
-                }
-            }
-            .help("Local windows have five-minute boundaries. Provider buckets wider than a window are omitted; a dash means unavailable. Estimates can be partial when models or request tiers are unknown.")
-        }
-    }
-
-    private var rates: some View {
-        StackSection(title: "Rates", caption: "\(ModelRateCatalog.rates.count) rows · \(ModelRateCatalog.version)") {
-            DisclosureGroup("API rates & context windows", isExpanded: $showRates) {
-                TextField("Search model or provider", text: $rateSearch).textFieldStyle(.roundedBorder).controlSize(.small).padding(.vertical, 4)
-                LazyVStack(alignment: .leading, spacing: 5) {
-                    ForEach(ModelRateCatalog.rates.filter { rateSearch.isEmpty || $0.id.localizedCaseInsensitiveContains(rateSearch) }) { rate in
-                        DisclosureGroup {
-                            Text(rate.notes ?? "Standard API rate from the imported catalog.").font(.system(size: 10)).foregroundStyle(.secondary)
-                            if let threshold = rate.threshold {
-                                Text("Prompt ≥ \(ModelUsageFormat.tokens(threshold)): input \(ModelUsageFormat.rate(rate.longInput)), cached \(ModelUsageFormat.rate(rate.longCached)), output \(ModelUsageFormat.rate(rate.longOutput)) per million. Every token uses the long-context tier.")
-                                    .font(.system(size: 10)).foregroundStyle(.orange)
-                            }
-                            if let url = URL(string: rate.url), url.scheme == "https" {
-                                Link("Pricing source", destination: url).font(.system(size: 10)).padding(.top, 2)
-                            }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 1) {
-                                HStack(spacing: 6) {
-                                    Circle().fill(UsageColor.provider(ModelUsageDisplayIdentity.provider(model: rate.model, source: rate.provider))).frame(width: 6, height: 6)
-                                    Text(rate.model).font(.system(size: 11, weight: .semibold))
-                                }
-                                Text("\(rate.provider.capitalized) · \(rate.isLocalInference ? "Local inference" : rate.status.title) · \(rate.context.map { ModelUsageFormat.tokens(Double($0)) + " context" } ?? "context not listed")")
-                                    .font(.system(size: 9)).foregroundStyle(.secondary)
-                                if rate.status == .estimated && !rate.isLocalInference {
-                                    Text("In \(ModelUsageFormat.rate(rate.input))  ·  Cache \(ModelUsageFormat.rate(rate.cached))  ·  Out \(ModelUsageFormat.rate(rate.output)) / 1M")
-                                        .font(.system(size: 9).monospacedDigit()).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        Divider().overlay(Color.white.opacity(0.08))
-                    }
-                }
-            }.font(.system(size: 10, weight: .semibold))
-        }
-    }
 }
 
-private let stackCaption = Font.system(size: 9, weight: .semibold, design: .rounded)
+let stackCaption = Font.system(size: 9, weight: .semibold, design: .rounded)
 
-/// The quota stacks' card: sections 14 pt apart on one glass card.
-private struct StackCard<Content: View>: View {
-    let accent: Color
-    @ViewBuilder var content: Content
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) { content }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCardBackground(accent: accent, cornerRadius: 16)
-    }
-}
 
-private struct StackDivider: View {
-    var body: some View { Divider().overlay(Color.white.opacity(0.08)) }
-}
 
-/// A stack section header: bold 13 pt title with a small caption on the right.
-private struct StackSection<Content: View>: View {
-    let title: String
-    let caption: String
-    @ViewBuilder var content: Content
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(title).font(.system(size: 13, weight: .bold)).lineLimit(1)
-                Spacer(minLength: 4)
-                Text(caption).font(stackCaption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-            }.padding(.bottom, 1)
-            content
-        }
-    }
-}
 
-/// A meter-row line: label, optional detail and a bold trailing value.
-private struct StackRow: View {
-    let label: String
-    var detail: String? = nil
-    let value: String
-    var valueColor: Color = .primary
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(label).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
-            Spacer(minLength: 6)
-            if let detail { Text(detail).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary).lineLimit(1) }
-            Text(value).font(.system(size: 11, weight: .bold)).foregroundStyle(valueColor).monospacedDigit().lineLimit(1)
-        }
-    }
-}
 
 /// The meters' 4 pt bar.
-private struct StackBar: View {
+struct StackBar: View {
     let fraction: Double
     let color: Color
     var body: some View {
@@ -504,7 +89,7 @@ private struct StackBar: View {
 }
 
 /// A provider's brand mark, or a dot in the source's leading brand when it spans providers.
-private struct SourceMark: View {
+struct SourceMark: View {
     let provider: ProviderID?
     let accent: Color
     var body: some View {
@@ -515,7 +100,7 @@ private struct SourceMark: View {
     }
 }
 
-private struct ModelUsageTokenChart: View {
+struct ModelUsageTokenChart: View {
     let rows: [ModelUsageRollup]
     let window: ModelUsageWindow
     let now: Date
@@ -579,9 +164,9 @@ private struct ModelUsageTokenChart: View {
     }
 }
 
-private let heatCell: CGFloat = 11
+let heatCell: CGFloat = 11
 
-private struct ModelUsageActivityGrid: View {
+struct ModelUsageActivityGrid: View {
     let rows: [ModelUsageRollup]
     let now: Date
     @State private var selected: String?
@@ -629,7 +214,7 @@ private struct ModelUsageActivityGrid: View {
     }
 }
 
-private struct ModelUsageYearGrid: View {
+struct ModelUsageYearGrid: View {
     let rows: [ModelUsageRollup]
     let now: Date
     @State private var selected: ModelUsageDay?
@@ -691,14 +276,14 @@ private struct ModelUsageYearGrid: View {
     }
 }
 
-private func heatColor(_ value: Double, maximum: Double, vendor: String? = nil) -> Color {
+func heatColor(_ value: Double, maximum: Double, vendor: String? = nil) -> Color {
     guard value > 0 else { return Color.white.opacity(0.045) }
     let ratio = log1p(value) / log1p(max(1, maximum))
     return UsageColor.provider(vendor).opacity(0.15 + 0.85 * ratio)
 }
 
 /// Intensity scale plus the brands whose TaskWraith accents colour the cells.
-private func heatLegend(_ rows: [ModelUsageRollup]) -> some View {
+func heatLegend(_ rows: [ModelUsageRollup]) -> some View {
     let vendors = Array(Set(rows.map { ModelUsageDisplayIdentity.provider(model: $0.model, source: $0.source) })).sorted()
     return HStack(spacing: 8) {
         HStack(spacing: 2) {

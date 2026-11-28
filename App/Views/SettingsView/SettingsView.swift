@@ -14,19 +14,15 @@ struct SettingsView: View {
     /// `NavigationStack` and backdrop rather than stacking a second set.
     var isEmbedded: Bool = false
 
-    @StateObject private var visibilityStore = ProviderVisibilityStore.shared
-    @StateObject private var monthlyBudgetStore = ProviderMonthlyBudgetStore.shared
-    @AppStorage("dashboardRefreshIntervalSeconds") private var dashboardRefreshIntervalSeconds: Int = 60
-    @State private var requestedRefreshIntervalMinutes = UsageRefreshCadence.requestedRefreshIntervalMinutes
-    @State private var cloudSyncDebug = CloudSyncDebugInfo.placeholder
-    @State private var isRefreshingCloudSync = false
-    @State private var isRepairingSubscriptions = false
-    @State private var cloudSyncActionMessage: String?
-    @State private var showRawDataDebug = false
-
-    private var monthlyBudgetRows: [SettingsProviderRowIdentity] {
-        ProviderID.userFacingCases.map { SettingsProviderRowIdentity(section: "budget", providerID: $0) }
-    }
+    @StateObject var visibilityStore = ProviderVisibilityStore.shared
+    @StateObject var monthlyBudgetStore = ProviderMonthlyBudgetStore.shared
+    @AppStorage("dashboardRefreshIntervalSeconds") var dashboardRefreshIntervalSeconds: Int = 60
+    @State var requestedRefreshIntervalMinutes = UsageRefreshCadence.requestedRefreshIntervalMinutes
+    @State var cloudSyncDebug = CloudSyncDebugInfo.placeholder
+    @State var isRefreshingCloudSync = false
+    @State var isRepairingSubscriptions = false
+    @State var cloudSyncActionMessage: String?
+    @State var showRawDataDebug = false
 
     @ViewBuilder
     var body: some View {
@@ -46,503 +42,14 @@ struct SettingsView: View {
         }
     }
 
-    private var settingsList: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Use only credentials you intentionally enter or export yourself.")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.primary)
-
-                    Text("The app caches normalized quota snapshots for widgets, but it should not read browser cookies, hidden sessions, or credentials belonging to other apps.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 4)
-                .listRowBackground(Color.white.opacity(0.04))
-            }
-
-            #if os(iOS)
-            Section("Sync") {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("This iPhone is a viewer.")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.primary)
-
-                    Text("Configure providers and read local quota sources on the Mac app. iPhone reads the last status the Mac published through iCloud.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, 4)
-            }
-            .listRowBackground(Color.white.opacity(0.04))
-            #endif
-
-            Section("iCloud Sync") {
-                CloudSyncDebugRow(title: "Role", value: cloudSyncDebug.roleTitle)
-                CloudSyncDebugRow(
-                    title: "iCloud",
-                    value: cloudSyncDebug.accountStatusTitle,
-                    valueColor: cloudSyncDebug.accountHealthy ? .green : .secondary
-                )
-                CloudSyncDebugRow(title: "Cached snapshots", value: "\(cloudSyncDebug.cachedSnapshotCount)")
-
-                #if os(iOS)
-                if let notificationsStatusTitle = cloudSyncDebug.notificationsStatusTitle {
-                    CloudSyncDebugRow(title: "Alerts", value: notificationsStatusTitle)
-                }
-                CloudSyncDebugRow(
-                    title: "Subscriptions",
-                    value: cloudSyncDebug.subscriptionVersion > 0
-                        ? "Installed (v\(cloudSyncDebug.subscriptionVersion))"
-                        : "Not installed"
-                )
-                CloudSyncOperationStateView(title: "Last fetch", state: cloudSyncDebug.fetchState)
-                CloudSyncOperationStateView(title: "Subscription check", state: cloudSyncDebug.subscriptionState)
-                CloudSyncDebugRow(
-                    title: "Last push",
-                    value: cloudSyncDebug.lastRemoteNotificationAt.map(formatCloudSyncDebugDate) ?? "Not yet received"
-                )
-                #else
-                CloudSyncOperationStateView(title: "Last publish", state: cloudSyncDebug.publishState)
-                #endif
-
-                if let cloudSyncActionMessage {
-                    Text(cloudSyncActionMessage)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                HStack(spacing: 12) {
-                    Button {
-                        Task {
-                            await refreshCloudSyncDebug()
-                        }
-                    } label: {
-                        if isRefreshingCloudSync {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Text("Refresh Sync Status")
-                        }
-                    }
-                    .disabled(isRefreshingCloudSync || isRepairingSubscriptions)
-
-                    #if os(iOS)
-                    Button {
-                        Task {
-                            await repairViewerSubscriptions()
-                        }
-                    } label: {
-                        if isRepairingSubscriptions {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Text("Repair Subscriptions")
-                        }
-                    }
-                    .disabled(isRefreshingCloudSync || isRepairingSubscriptions)
-                    #endif
-                }
-
-                Text(cloudSyncHelpText)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .listRowBackground(Color.white.opacity(0.04))
-
-            Section("Refresh") {
-                Picker("Dashboard refresh", selection: $dashboardRefreshIntervalSeconds) {
-                    Text("15 seconds").tag(15)
-                    Text("30 seconds").tag(30)
-                    Text("60 seconds").tag(60)
-                    Text("90 seconds").tag(90)
-                    Text("120 seconds").tag(120)
-                }
-                .pickerStyle(.menu)
-
-                Text("This controls how often the dashboard refreshes visible status while the app is open.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Picker(requestedRefreshPickerTitle, selection: $requestedRefreshIntervalMinutes) {
-                    ForEach(UsageRefreshCadence.allowedIntervalMinutes, id: \.self) { minutes in
-                        Text(UsageRefreshCadence.intervalLabel(for: minutes)).tag(minutes)
-                    }
-                }
-                .pickerStyle(.menu)
-                .onChange(of: requestedRefreshIntervalMinutes) { newValue in
-                    updateRequestedRefreshInterval(to: newValue)
-                }
-
-                Text(requestedRefreshHelpText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .listRowBackground(Color.white.opacity(0.04))
-
-            #if os(iOS)
-            Section("Dashboard Services") {
-                ForEach(ProviderID.userFacingCases) { providerID in
-                    ProviderVisibilitySettingsRow(
-                        providerID: providerID,
-                        isVisible: visibilityStore.binding(for: providerID)
-                    )
-                }
-            }
-            .listRowBackground(Color.white.opacity(0.04))
-            #endif
-
-            Section("Dashboard Extras") {
-                ProviderVisibilitySettingsRow(
-                    providerID: .heatmap,
-                    isVisible: visibilityStore.binding(for: .heatmap)
-                )
-            }
-            .listRowBackground(Color.white.opacity(0.04))
-
-            Section("Monthly Budgets") {
-                ForEach(monthlyBudgetRows) { row in
-                    ProviderMonthlyBudgetSettingsRow(
-                        providerID: row.providerID,
-                        budgetStore: monthlyBudgetStore
-                    )
-                }
-
-                Text("Budgets are local monthly USD targets used for projected spend and threshold callouts.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .listRowBackground(Color.white.opacity(0.04))
-
-            Section("Debug") {
-                Button {
-                    showRawDataDebug = true
-                } label: {
-                    Text("Show Raw Snapshot Data")
-                        .foregroundStyle(.primary)
-                }
-
-                Text("Inspect the raw data being counted for each provider, including events and timestamps.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .listRowBackground(Color.white.opacity(0.04))
-
-            #if os(macOS)
-            // Providers themselves live in the setup sheet's rail. What
-            // remains here is the one grant that belongs to no single
-            // provider: four of them read it.
-            Section("Shared Data Sources") {
-                AGBenchDataSourceRow()
-                    .listRowBackground(Color.white.opacity(0.03))
-                ProviderHubUsageSourceRow()
-                    .listRowBackground(Color.white.opacity(0.03))
-            }
-            #endif
-        }
-        .scrollContentBackground(.hidden)
-        .navigationTitle("Settings")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .task {
-            await refreshCloudSyncDebug()
-        }
-        // Only the standalone (iOS) presentation raises this as a sheet; inside
-        // the setup sheet it is a page, so nothing stacks.
-        .sheet(isPresented: Binding(
-            get: { !isEmbedded && showRawDataDebug },
-            set: { showRawDataDebug = $0 }
-        )) {
-            RawDataDebugView()
-        }
-    }
-
-    private var requestedRefreshPickerTitle: String {
-        #if os(iOS)
-        "Background/widget refresh"
-        #else
-        "Widget timeline refresh"
-        #endif
-    }
-
-    private var requestedRefreshHelpText: String {
-        #if os(iOS)
-        "CloudKit pushes still update the iPhone as soon as iOS delivers them. This is the requested fallback cadence for iPhone background fetch and widget timeline reloads; iOS may throttle it."
-        #else
-        "Widgets request fresh timelines at this cadence. The Mac app still reloads widgets immediately after local data refreshes."
-        #endif
-    }
-
-    private func updateRequestedRefreshInterval(to minutes: Int) {
-        UsageRefreshCadence.setRequestedRefreshIntervalMinutes(minutes)
-        WidgetCenter.shared.reloadAllTimelines()
-
-        #if os(iOS)
-        (UIApplication.shared.delegate as? IOSAppDelegate)?.scheduleBackgroundRefresh()
-        #endif
-    }
-
-    private func refreshCloudSyncDebug() async {
-        guard !isRefreshingCloudSync else { return }
-        isRefreshingCloudSync = true
-        defer { isRefreshingCloudSync = false }
-
-        cloudSyncActionMessage = nil
-        cloudSyncDebug = await CloudKitSyncService.shared.loadDebugInfo()
-    }
-
-    private func repairViewerSubscriptions() async {
-        guard !isRepairingSubscriptions else { return }
-        isRepairingSubscriptions = true
-        defer { isRepairingSubscriptions = false }
-
-        do {
-            try await CloudKitSyncService.shared.reinstallViewerSubscriptions()
-            cloudSyncActionMessage = "Viewer subscriptions reinstalled."
-        } catch {
-            cloudSyncActionMessage = error.localizedDescription
-        }
-
-        cloudSyncDebug = await CloudKitSyncService.shared.loadDebugInfo()
-    }
-
-    private var cloudSyncHelpText: String {
-        #if os(iOS)
-        "Use this section to confirm the iPhone can see iCloud, has viewer subscriptions installed, and has fetched at least one Mac-published snapshot."
-        #else
-        "Use this section to confirm the Mac can see iCloud and is successfully publishing normalized status snapshots after local refreshes."
-        #endif
-    }
 }
 
-private struct SettingsProviderRowIdentity: Identifiable {
-    let id: String
-    let providerID: ProviderID
-
-    init(section: String, providerID: ProviderID) {
-        self.id = "\(section).\(providerID.rawValue)"
-        self.providerID = providerID
-    }
-}
 
 // MARK: - Raw Data Debug View
 
-struct RawDataDebugView: View {
-    /// Set when hosted as a page inside the setup sheet, where `dismiss` would
-    /// tear the whole sheet down instead of returning to Preferences.
-    var onClose: (() -> Void)?
 
-    @Environment(\.dismiss) private var dismiss
-    @State private var selectedProvider: ProviderID?
 
-    private func close() {
-        if let onClose { onClose() } else { dismiss() }
-    }
-
-    private let store = QuotaSnapshotStore.shared
-    private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
-
-    var body: some View {
-        NavigationStack {
-                      List {
-                if let selectedProvider {
-                    providerDetailSection(selectedProvider)
-                } else {
-                    providerListSection
-                }
-            }
-            .navigationTitle(selectedProvider?.rawValue ?? "Raw Snapshot Data")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                if selectedProvider != nil {
-                    Button("Back") {
-                        selectedProvider = nil
-                    }
-                }
-                Button("Done") {
-                    close()
-                }
-            }
-        }
-        .frame(minWidth: 600, minHeight: 400)
-    }
-
-    private var providerListSection: some View {
-        Section {
-            ForEach(ProviderID.allCases, id: \.self) { providerID in
-                Button {
-                    selectedProvider = providerID
-                } label: {
-                    HStack {
-                        Text(providerID.rawValue)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-                    }
-                }
-            }
-        } header: {
-            Text("Select a provider to inspect")
-        }
-    }
-
-    private func providerDetailSection(_ providerID: ProviderID) -> some View {
-        let snapshot = store.snapshot(for: providerID)
-
-        return Group {
-            Section(header: Text("Overview")) {
-                if let snapshot {
-                    InfoRow(label: "Provider", value: snapshot.providerID.rawValue)
-                    InfoRow(label: "Display Name", value: snapshot.displayName)
-                    InfoRow(label: "Plan", value: snapshot.displayPlanName ?? "N/A")
-                    InfoRow(label: "Fetch State", value: snapshot.fetchState.rawValue)
-                    InfoRow(label: "Fetched At", value: formatDate(snapshot.fetchedAt))
-                    InfoRow(label: "Windows", value: "\(snapshot.windows.count)")
-                    InfoRow(label: "Stats", value: "\(snapshot.stats.count)")
-                    InfoRow(label: "Analytics Buckets", value: "\(snapshot.analyticsBuckets.count)")
-                    InfoRow(label: "Events", value: "\(snapshot.events.count)")
-                    InfoRow(label: "Signals", value: "\(snapshot.signals.count)")
-                } else {
-                    Text("No snapshot data available")
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if let snapshot, !snapshot.events.isEmpty {
-                Section(header: Text("Events (Recent 50)")) {
-                    ForEach(Array(snapshot.events.prefix(50)), id: \.id) { event in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(formatDate(event.timestamp))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                if let tokens = event.tokens {
-                                    Text("\(Int(tokens)) tokens")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            if let model = event.model {
-                                Text(model)
-                                    .font(.caption2)
-                                    .foregroundStyle(.primary)
-                            }
-                            Text(event.type.rawValue)
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-            }
-
-            if let snapshot, !snapshot.analyticsBuckets.isEmpty {
-                Section(header: Text("Analytics Buckets (Recent 50)")) {
-                    ForEach(Array(snapshot.analyticsBuckets.prefix(50)), id: \.id) { bucket in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(formatDate(bucket.startDate))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(bucket.source.rawValue)
-                                    .font(.caption2)
-                                    .foregroundStyle(.tertiary)
-                            }
-                            Text(bucket.model ?? bucket.note ?? "All usage")
-                                .font(.caption2)
-                                .foregroundStyle(.primary)
-                            Text("\(bucket.totalTokens.compactString) tokens - \(bucket.requests.compactString) requests - \(formattedMetricValue(bucket.costUSD ?? 0, unit: "$"))")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-            }
-
-            if let snapshot, !snapshot.stats.isEmpty {
-                Section(header: Text("Stats")) {
-                    ForEach(snapshot.stats, id: \.label) { stat in
-                        InfoRow(label: stat.label, value: "\(stat.value) \(stat.unit)")
-                    }
-                }
-            }
-
-            if let snapshot, !snapshot.windows.isEmpty {
-                Section(header: Text("Windows")) {
-                    ForEach(snapshot.windows, id: \.self) { window in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(window.label)
-                                .font(.caption)
-                                .foregroundStyle(.primary)
-                            if let total = window.total {
-                                Text("\(Int(window.used)) / \(Int(total)) \(window.unit)")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                Text("\(Int(window.used)) \(window.unit)")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if let resetDate = window.resetDate {
-                                Text("Resets: \(formatDate(resetDate))")
-                                    .font(.caption2)
-                                    .foregroundStyle(.tertiary)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-            }
-
-            Section(header: Text("Raw JSON")) {
-                if let snapshot, let data = try? encoder.encode(snapshot),
-                   let jsonString = String(data: data, encoding: .utf8) {
-                    Text(jsonString)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxHeight: 300, alignment: .topLeading)
-                }
-            }
-        }
-    }
-
-    private func formatDate(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .medium
-        return formatter.string(from: date)
-    }
-}
-
-private struct InfoRow: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        HStack {
-            Text(label)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .foregroundStyle(.primary)
-        }
-    }
-}
-
-private struct CloudSyncDebugRow: View {
+struct CloudSyncDebugRow: View {
     let title: String
     let value: String
     var valueColor: Color = .primary
@@ -562,7 +69,7 @@ private struct CloudSyncDebugRow: View {
     }
 }
 
-private struct CloudSyncOperationStateView: View {
+struct CloudSyncOperationStateView: View {
     let title: String
     let state: CloudSyncOperationDebugState
 
@@ -593,13 +100,13 @@ private struct CloudSyncOperationStateView: View {
     }
 }
 
-private func formatCloudSyncDebugDate(_ date: Date) -> String {
+func formatCloudSyncDebugDate(_ date: Date) -> String {
     date.formatted(date: .abbreviated, time: .shortened)
 }
 
 // MARK: - Row
 
-private struct ProviderVisibilitySettingsRow: View {
+struct ProviderVisibilitySettingsRow: View {
     let providerID: ProviderID
     let isVisible: Binding<Bool>
 
@@ -633,7 +140,7 @@ private struct ProviderVisibilitySettingsRow: View {
     }
 }
 
-private struct ProviderMonthlyBudgetSettingsRow: View {
+struct ProviderMonthlyBudgetSettingsRow: View {
     let providerID: ProviderID
     @ObservedObject var budgetStore: ProviderMonthlyBudgetStore
     @State private var budgetText = ""
@@ -708,7 +215,7 @@ private struct ProviderMonthlyBudgetSettingsRow: View {
 /// TaskWraith telemetry source row. Lets the user grant the app sandboxed
 /// access to the TaskWraith app-support folder so providers can read
 /// `usage.json` and surface TaskWraith-driven runs on the activity heatmap.
-private struct AGBenchDataSourceRow: View {
+struct AGBenchDataSourceRow: View {
     @State private var hasBookmark: Bool = AGBenchBookmarkStore.hasBookmark
     @State private var lastErrorMessage: String?
 

@@ -108,7 +108,14 @@ transitive private-type exposure. Test registry globs are two levels deep
 Remaining >800-line files are single cohesive types (e.g.
 `ProviderClient/ClaudeOauthTokenManagement/…`, `Views/DashboardView/…`) —
 splitting those further means member-level extraction, i.e. real design work,
-not mechanical splitting.
+not mechanical splitting. DONE via `extract_members.rb` / `extract_toplevel.rb`
+(see backlog item 5): no source file exceeds ~730 lines anymore. The 700–800
+tier was then also split (SettingsView, ModelUsageDashboardView, MenuBar views,
+SyncCoordinator support types, GlassChrome, SpendProviderCredentialField's
+Mistral types, TokenPlan*, KimiProviderClient, DevinLocalStateReader,
+GeminiLocalStateReader, dashboard alert/sidebar views). `test_suites.sh` now
+globs `Shared/Views/*.swift Shared/Views/*/*.swift` instead of naming single
+files, so view splits can't drop files from a suite.
 
 Rule of thumb for new work: add a file in the right module, register its test
 suite, claim your paths, gate your builds. Do not grow any file past ~800
