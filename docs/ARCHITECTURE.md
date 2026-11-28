@@ -182,7 +182,16 @@ MenuBarController's MenuBarFloatingPanel/MenuBarMiniViews, SignInBrowser's
 from private, ClaudeKeychainStore's +KeychainIO with `account` promoted,
 ProviderSetupModel's +Lifecycle/+Drafts/+Persisting with the `@Published
 private(set)` setters relaxed to internal, TokenPlanWebClient's +Parsing;
-`test_suites.sh` now globs `App/Views/SignInBrowser*.swift`). Note: the
+`test_suites.sh` now globs `App/Views/SignInBrowser*.swift`); the 260–330 tier
+is now split too (ClaudeProviderClient.swift's helper types into
+ClaudeOAuthResponseCache/ClaudeTimeoutRaceState/ClaudeLocalEventScanCoordinator
+and the empty shell deleted — careful: pbxproj cleanup patterns need
+`(?<![\w+])`/`(?![\w+])` lookarounds so `X_ClaudeProviderClient.swift` isn't
+matched, ModelUsageProviderLogs' parsers into +Parsers, GeminiCodeAssistLiveQuota's
+private models into +Models + GeminiQuotaCache, LLMActivityHeatmapView's
++Types/+Color, MistralProviderClient+Assembly's +ReadingCache, ModelUsageLedger's
++SQL/+Rollups with stored props promoted from private; `test_suites.sh` globs
+`App/Providers/ModelUsageProviderLogs*.swift`). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops

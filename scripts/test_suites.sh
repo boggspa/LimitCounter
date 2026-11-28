@@ -27,7 +27,7 @@ TS_MODEL_USAGE=(
   Shared/Storage/ModelUsage*.swift
   App/Providers/ModelUsageLog*.swift
   App/Providers/ProviderHubUsageReader.swift
-  App/Providers/ModelUsageProviderLogs.swift
+  App/Providers/ModelUsageProviderLogs*.swift
   App/Views/ModelUsageDashboardData.swift
 )
 

@@ -8,7 +8,8 @@ import SQLite3
 import Darwin
 #endif
 
-// MARK: - Claude Provider Client
+
+// MARK: - ClaudeOAuthResponseCache
 
 /// Source-aware cache for the Anthropic OAuth usage endpoint.
 /// The endpoint is aggressively rate-limited (HTTP 429 after only a couple of
@@ -234,86 +235,6 @@ final class ClaudeOAuthResponseCache: @unchecked Sendable {
             fetchState: snapshot.fetchState,
             fetchedAt: snapshot.fetchedAt
         )
-    }
-}
-
-final class ClaudeTimeoutRaceState<Value>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Value, Never>?
-
-    init(_ continuation: CheckedContinuation<Value, Never>) {
-        self.continuation = continuation
-    }
-
-    // Releasing this lock-protected state requires no actor hop. Explicit
-    // isolation also avoids Swift 6.2's iOS Release optimizer crash in deinit.
-    nonisolated deinit {}
-
-    func resume(with value: Value) -> Bool {
-        lock.lock()
-        guard let continuation else {
-            lock.unlock()
-            return false
-        }
-        self.continuation = nil
-        lock.unlock()
-
-        continuation.resume(returning: value)
-        return true
-    }
-}
-
-actor ClaudeLocalEventScanCoordinator {
-    static let shared = ClaudeLocalEventScanCoordinator()
-
-    private static let instancesLock = NSLock()
-    nonisolated(unsafe) private static var instances: [ProviderAccountKey: ClaudeLocalEventScanCoordinator] = [:]
-
-    /// Each account scans its own config folder, so each keeps its own
-    /// in-flight task and cached buckets.
-    static func forAccount(_ account: ProviderAccountKey) -> ClaudeLocalEventScanCoordinator {
-        guard !account.isPrimary else { return shared }
-        instancesLock.lock()
-        defer { instancesLock.unlock() }
-        if let existing = instances[account] { return existing }
-        let coordinator = ClaudeLocalEventScanCoordinator()
-        instances[account] = coordinator
-        return coordinator
-    }
-
-    private var activeTask: Task<[UsageEvent], Never>?
-    private var cachedEvents: [UsageEvent] = []
-    private var cachedAt: Date?
-
-    func cachedEvents(maxAge: TimeInterval, now: Date = Date()) -> [UsageEvent]? {
-        guard let cachedAt, now.timeIntervalSince(cachedAt) < maxAge else {
-            return nil
-        }
-        return cachedEvents
-    }
-
-    func startIfIdle(_ operation: @escaping @Sendable () async -> [UsageEvent]) -> Task<[UsageEvent], Never>? {
-        guard activeTask == nil else {
-            return nil
-        }
-
-        let task = Task {
-            await operation()
-        }
-        activeTask = task
-
-        Task {
-            let events = await task.value
-            finish(events: events)
-        }
-
-        return task
-    }
-
-    private func finish(events: [UsageEvent]) {
-        cachedEvents = events
-        cachedAt = Date()
-        activeTask = nil
     }
 }
 

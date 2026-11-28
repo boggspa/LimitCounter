@@ -20,55 +20,9 @@ import Foundation
 // Auth:      Authorization: Bearer <google_oauth_access_token>
 // Identifiers and refresh endpoint extracted from the shipped Gemini CLI bundle.
 
-/// Snapshot of `~/.gemini/oauth_creds.json` after parsing.
-private struct GeminiOAuthCredentials {
-    let accessToken: String
-    let refreshToken: String?
-    let expiryDateMillis: Double?  // ms since epoch (Google's format)
 
-    var expiresAt: Date? {
-        expiryDateMillis.map { Date(timeIntervalSince1970: $0 / 1000) }
-    }
 
-    func needsRefresh(buffer: TimeInterval) -> Bool {
-        guard let expiresAt else { return false }
-        return Date().addingTimeInterval(buffer) >= expiresAt
-    }
-}
 
-/// Decodes the response from Google's OAuth refresh endpoint.
-private struct GeminiOAuthRefreshResponse: Decodable {
-    let accessToken: String
-    let expiresIn: Int?
-    let refreshToken: String?
-
-    enum CodingKeys: String, CodingKey {
-        case accessToken  = "access_token"
-        case expiresIn    = "expires_in"
-        case refreshToken = "refresh_token"
-    }
-}
-
-/// One quota bucket returned by `retrieveUserQuota`.
-private struct GeminiQuotaBucket: Decodable {
-    let modelId: String
-    let remainingFraction: Double?
-    let remainingAmount: String?
-    let resetTime: Date?
-    let tokenType: String?
-
-    enum CodingKeys: String, CodingKey {
-        case modelId          = "modelId"
-        case remainingFraction = "remainingFraction"
-        case remainingAmount  = "remainingAmount"
-        case resetTime        = "resetTime"
-        case tokenType        = "tokenType"
-    }
-}
-
-private struct GeminiQuotaResponse: Decodable {
-    let buckets: [GeminiQuotaBucket]
-}
 
 /// Coalesces concurrent token reads, refreshes the Google access token when
 /// it's near expiry, and serves a usable bearer token to live-quota calls.
@@ -204,30 +158,6 @@ actor GeminiOAuthTokenManager {
     }
 }
 
-/// Per-cycle cache for the live quota response so we don't hammer Google's
-/// endpoint at the dashboard's refresh interval. 90s fresh, 30 min stale fallback.
-private final class GeminiQuotaCache: @unchecked Sendable {
-    static let shared = GeminiQuotaCache()
-    private let freshTTL: TimeInterval = 90
-    private let staleTTL: TimeInterval = 30 * 60
-    private let lock = NSLock()
-    private var stored: (windows: [QuotaWindow], fetchedAt: Date)?
-
-    func fresh() -> [QuotaWindow]? {
-        lock.lock(); defer { lock.unlock() }
-        guard let stored, Date().timeIntervalSince(stored.fetchedAt) < freshTTL else { return nil }
-        return stored.windows
-    }
-    func staleFallback() -> [QuotaWindow]? {
-        lock.lock(); defer { lock.unlock() }
-        guard let stored, Date().timeIntervalSince(stored.fetchedAt) < staleTTL else { return nil }
-        return stored.windows
-    }
-    func store(_ windows: [QuotaWindow]) {
-        lock.lock(); defer { lock.unlock() }
-        stored = (windows, Date())
-    }
-}
 
 enum GeminiLiveQuotaFetcher {
     /// Calls the Code Assist quota endpoint and returns one `QuotaWindow` per
