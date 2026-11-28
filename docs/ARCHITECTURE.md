@@ -191,7 +191,11 @@ matched, ModelUsageProviderLogs' parsers into +Parsers, GeminiCodeAssistLiveQuot
 private models into +Models + GeminiQuotaCache, LLMActivityHeatmapView's
 +Types/+Color, MistralProviderClient+Assembly's +ReadingCache, ModelUsageLedger's
 +SQL/+Rollups with stored props promoted from private; `test_suites.sh` globs
-`App/Providers/ModelUsageProviderLogs*.swift`). Note: the
+`App/Providers/ModelUsageProviderLogs*.swift`); the 260–363 widget/view tier is
+now split too (LockScreenMeterStackWidget's +Rows re-wrapped in `#if os(iOS)`,
+ActivityHeatmapWidget's +Grid, SettingsView's +CloudSyncDebug/+Rows,
+DashboardView+iPad's +iPadViews, QuotaSnapshot+Derived's +With,
+CloudKitSyncService+Publishing's +StatusRecords). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
