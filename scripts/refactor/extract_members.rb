@@ -41,7 +41,10 @@ end
 abort "could not find end of #{type}" unless type_end
 
 DECL = /(?:var|let|func|init|subscript|deinit|typealias|associatedtype|struct|enum|class|protocol|case)/
-PRE = /(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:private|fileprivate|internal|public|open|static|final|class|nonisolated|required|override|mutating)\s+)*/
+MODS = /(?:(?:private|fileprivate|internal|public|open|static|final|class|nonisolated|required|override|mutating)\s+)*/
+PRE = /(?:@\w+(?:\([^)]*\))?\s+)*#{MODS}/
+# strip a leading private/fileprivate even when more modifiers follow (private static let)
+STRIP = /^(    (?:@\w+(?:\([^)]*\))?\s+)*)(?:private|fileprivate)\s+(?=(?:(?:static|final|class|nonisolated)\s+)*#{DECL}\b)/
 
 header_re = ->(name) { /^    #{PRE}#{DECL}\s+#{Regexp.escape(name)}\b/ }
 prefix_re = /^    (?:@\w+|\/\/\/|\/\/ MARK:)/
@@ -58,19 +61,34 @@ names.each do |name|
     # expand upward over attribute/doc/MARK lines
     start = h
     start -= 1 while start - 1 > type_idx && lines[start - 1] =~ prefix_re
-    # brace-aware downward
+    # downward: consume declaration lines until the body opens; if no body
+    # ever opens (braceless one-liner like `private static let x = 80`), the
+    # member ends at the line before the next member header
     d = 0
-    s = false
     e = nil
-    (h...type_end).each do |i|
-      d += lines[i].count('{') - lines[i].count('}')
-      s = true if lines[i].include?('{')
-      if s && d <= 0
-        e = i
+    j = h
+    while j < type_end
+      l = lines[j]
+      if d == 0 && !l.include?('{')
+        if j > h && l =~ /^    (?:@\w+(?:\([^)]*\))?\s+)*#{MODS}#{DECL}\s/
+          e = j - 1
+          break
+        end
+        if j > h && l.strip.empty? && lines[j + 1] && lines[j + 1] =~ /^    (?:@\w+|\/\/)/
+          e = j - 1
+          break
+        end
+        j += 1
+        next
+      end
+      d += l.count('{') - l.count('}')
+      j += 1
+      if d <= 0
+        e = j - 1
         break
       end
     end
-    abort "member #{name}: no closing brace" unless e
+    e ||= type_end - 1
     ranges << (start..e)
   end
   abort "member #{name} not found in #{type}" unless found
@@ -85,7 +103,7 @@ moved_text = moved.join
 
 # promote access keyword on moved declaration lines
 moved = moved.map do |l|
-  l.sub(/^(    (?:@\w+\s+)*)(?:private|fileprivate)\s+(?=#{DECL}\b)/, '\1')
+  l.sub(STRIP, '\1')
 end
 
 # collect remaining private member names in main file, promote those referenced by moved code
@@ -99,7 +117,7 @@ end
 promoted = []
 private_members.each do |name, i|
   next unless moved_text =~ /\b#{Regexp.escape(name)}\b/
-  lines[i] = lines[i].sub(/^(    (?:@\w+\s+)*)(?:private|fileprivate)\s+(?=#{DECL}\b)/, '\1')
+  lines[i] = lines[i].sub(STRIP, '\1')
   promoted << name
 end
 
