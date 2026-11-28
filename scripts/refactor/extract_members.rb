@@ -78,7 +78,7 @@ DECL = /(?:var|let|func|init|subscript|deinit|typealias|associatedtype|struct|en
 MODS = /(?:(?:private|fileprivate|internal|public|open|static|final|class|nonisolated|required|override|mutating)\s+)*/
 PRE = /(?:@\w+(?:\([^)]*\))?\s+)*#{MODS}/
 # strip a leading private/fileprivate even when more modifiers follow (private static let)
-STRIP = /^(    (?:@\w+(?:\([^)]*\))?\s+)*)(?:private|fileprivate)\s+(?=(?:(?:static|final|class|nonisolated)\s+)*#{DECL}\b)/
+STRIP = /^(    (?:@\w+(?:\([^)]*\))?\s+)*)(?:private(?:\(set\))?|fileprivate(?:\(set\))?)\s+(?=(?:(?:static|final|class|nonisolated)\s+)*#{DECL}\b)/
 
 header_re = ->(name) { /^    #{PRE}#{DECL}\s+#{Regexp.escape(name)}\b/ }
 prefix_re = /^    (?:@\w+|\/\/\/|\/\/ MARK:)/
