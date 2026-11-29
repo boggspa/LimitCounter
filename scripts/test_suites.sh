@@ -28,7 +28,7 @@ TS_MODEL_USAGE=(
   App/Providers/ModelUsageLog*.swift
   App/Providers/ProviderHubUsageReader.swift
   App/Providers/ModelUsageProviderLogs*.swift
-  App/Views/ModelUsageDashboardData.swift
+  App/Views/ModelUsageDashboardData*.swift
 )
 
 suite__additional_provider() {
