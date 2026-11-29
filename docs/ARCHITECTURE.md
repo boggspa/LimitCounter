@@ -251,7 +251,12 @@ UsageResetAlertBuilder's +Helpers, SyncCoordinator+SyncInternals' +Internals2;
 MetaRemainingWatermarkStore with `monthKey` fileprivate promoted,
 SyncCoordinator+Refresh's +Timeout, QuotaWindow's +Derived with the explicit
 memberwise `init` moved back into the struct, CodexSessionProviderClient
-+Normalization's +Normalization2). Note: the
++Normalization's +Normalization2); the 215–249 tier is now split too
+(ChatGPTDesktopLocalStateReader+Metadata's +MetadataScan,
+CodexTelemetryProviderClient+Discovery's +DiscoveryHelpers, DashboardView+Cards'
++Routing, TokenPlanConsoleAPIClient's +Parsing with `formEncodedBody` promoted,
+KimiLocalTranscriptReader's +Parse with `Turn`/statics promoted,
+TelemetryParseCache's +Core with `lock` promoted). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops

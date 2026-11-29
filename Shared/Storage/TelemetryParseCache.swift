@@ -63,7 +63,7 @@ public final class TelemetryParseCache: @unchecked Sendable {
     /// Superseded lines may grow the file by this much, or by its live size
     /// when that is larger, before `persist()` rewrites it compactly.
     let minimumCompactionSlack: Int
-    private let lock = NSLock()
+    let lock = NSLock()
     var entries: [Key: Entry] = [:]
     var loaded = false
     /// Files stored or evicted since the file on disk last reflected them.
@@ -95,151 +95,8 @@ public final class TelemetryParseCache: @unchecked Sendable {
 
     // MARK: - Lookup
 
-    /// The cached records of a file, or nil when they are absent, the file
-    /// has changed since it was cached, or they were cached as another type.
-    ///
-    /// The payload is decoded once; later lookups of the unchanged file
-    /// return the same in-memory value.
-    public func value<Value: Decodable>(
-        _ type: Value.Type,
-        provider: String,
-        path: String,
-        modifiedAt: Date,
-        size: Int
-    ) -> Value? {
-        let key = Key(provider: provider, path: path)
-        lock.lock()
-        loadIfNeededLocked()
-        guard let entry = entries[key], entry.matches(modifiedAt: modifiedAt, size: size) else {
-            lock.unlock()
-            return nil
-        }
-        if let decoded = entry.decoded as? Value {
-            lock.unlock()
-            return decoded
-        }
-        let payload = entry.payload
-        lock.unlock()
 
-        // Decoded outside the lock so one large payload does not stall
-        // another provider's concurrent scan.
-        guard let value = try? JSONDecoder().decode(Value.self, from: payload) else { return nil }
-        lock.lock()
-        if entries[key]?.payload == payload {
-            entries[key]?.decoded = value
-        }
-        lock.unlock()
-        return value
-    }
 
-    public func store<Value: Encodable>(
-        _ value: Value,
-        provider: String,
-        path: String,
-        modifiedAt: Date,
-        size: Int
-    ) {
-        guard let payload = try? JSONEncoder().encode(value),
-              // Each entry must stay on one line. JSONEncoder never emits a
-              // raw newline without `.prettyPrinted`; this only guards that.
-              !payload.contains(Self.newline),
-              let identity = Self.encodedIdentity(
-                provider: provider,
-                path: path,
-                modifiedAt: modifiedAt.timeIntervalSince1970,
-                size: size
-              ) else {
-            return
-        }
 
-        let key = Key(provider: provider, path: path)
-        lock.lock()
-        defer { lock.unlock() }
-        loadIfNeededLocked()
-        if let previous = entries[key] {
-            liveByteCount -= previous.lineByteCount
-        }
-        let entry = Entry(
-            modifiedAt: modifiedAt.timeIntervalSince1970,
-            size: size,
-            identity: identity,
-            payload: payload,
-            decoded: value
-        )
-        entries[key] = entry
-        liveByteCount += entry.lineByteCount
-        unsavedKeys.insert(key)
-    }
-
-    /// Drops entries whose file has vanished, then bounds the store to the
-    /// newest `keepingNewest` files for that provider.
-    ///
-    /// Deliberately NOT keyed on "files in the current scan": a scan's file
-    /// list shifts between refreshes (backfill walks different missing dates
-    /// each time), so pruning against it would evict entries the next refresh
-    /// still wants. The size bound targets the repeatedly-scanned working set —
-    /// historical files are read once by backfill and then never again, so
-    /// retaining them costs disk for no hit-rate.
-    public func prune(provider: String, keepingNewest maxEntries: Int) {
-        lock.lock()
-        defer { lock.unlock() }
-        loadIfNeededLocked()
-
-        let manager = FileManager.default
-        var mine = entries.filter { $0.key.provider == provider }
-
-        for key in mine.keys where !manager.fileExists(atPath: key.path) {
-            removeLocked(key)
-            mine.removeValue(forKey: key)
-        }
-
-        if mine.count > maxEntries {
-            let doomed = mine
-                .sorted { $0.value.modifiedAt > $1.value.modifiedAt }
-                .dropFirst(maxEntries)
-            for (key, _) in doomed {
-                removeLocked(key)
-            }
-        }
-    }
-
-    /// Records the changes since the last call. Cheap no-op when nothing
-    /// changed, so a steady-state refresh that parsed nothing writes nothing;
-    /// otherwise it appends only the changed files' lines.
-    public func persist() {
-        lock.lock()
-        defer { lock.unlock() }
-        loadIfNeededLocked()
-        guard !unsavedKeys.isEmpty || wantsRewrite, let url = cacheFileURL() else { return }
-
-        if appendable, !wantsRewrite, fileByteCount(at: url) == fileByteCount {
-            var appended = Data()
-            for key in unsavedKeys {
-                if let entry = entries[key] {
-                    appendLine(for: entry, to: &appended)
-                } else if let tombstone = Self.encodedIdentity(
-                    provider: key.provider,
-                    path: key.path,
-                    modifiedAt: nil,
-                    size: nil
-                ) {
-                    appended.append(tombstone)
-                    appended.append(Self.newline)
-                }
-            }
-            let grownByteCount = fileByteCount + appended.count
-            let supersededByteCount = grownByteCount - liveByteCount
-            if supersededByteCount <= max(liveByteCount, minimumCompactionSlack),
-               append(appended, to: url) {
-                fileByteCount = grownByteCount
-                unsavedKeys.removeAll()
-                return
-            }
-        }
-
-        rewrite(to: url)
-    }
-
-    // MARK: - Disk
 
 }
