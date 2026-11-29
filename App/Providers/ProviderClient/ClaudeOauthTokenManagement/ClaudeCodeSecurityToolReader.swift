@@ -46,75 +46,10 @@ nonisolated enum ClaudeCodeSecurityToolReader {
         let durationMilliseconds: Int
     }
 
-    /// Claude Code's own argument order, so the two reads are the same request.
-    static func arguments(service: String, account: String) -> [String] {
-        ["find-generic-password", "-a", account, "-w", "-s", service]
-    }
 
-    /// The tool finds the login keychain from `HOME`. Inside the App Sandbox
-    /// that is the container, so the real home is handed over — the one
-    /// Claude Code runs with.
-    static func environment(inheriting base: [String: String], homeDirectory: String) -> [String: String] {
-        var environment = base
-        environment["HOME"] = homeDirectory
-        return environment
-    }
 
-    /// `-w` prints the secret followed by a newline — as text when every byte
-    /// is printable, otherwise as `0x<hex>` with a quoted rendering after it.
-    /// Claude Code's JSON is text; the hex form is handled for completeness.
-    static func payload(fromOutput output: Data) -> Data? {
-        var trimmed = output
-        while let last = trimmed.last, last == 0x0A || last == 0x0D {
-            trimmed.removeLast()
-        }
-        guard !trimmed.isEmpty else { return nil }
-        if Array(trimmed.prefix(2)) == [0x30, 0x78] {
-            let text = String(decoding: trimmed, as: UTF8.self)
-            let hex = text.dropFirst(2).prefix { $0.isHexDigit }
-            if let decoded = hexDecoded(hex) {
-                return decoded
-            }
-        }
-        return trimmed
-    }
 
-    static func hexDecoded<S: StringProtocol>(_ hex: S) -> Data? {
-        let characters = Array(hex)
-        guard !characters.isEmpty, characters.count % 2 == 0 else { return nil }
-        var data = Data(capacity: characters.count / 2)
-        var index = 0
-        while index < characters.count {
-            guard let byte = UInt8(String(characters[index...index + 1]), radix: 16) else { return nil }
-            data.append(byte)
-            index += 2
-        }
-        return data
-    }
 
-    /// `security` exits with the low byte of the `OSStatus` it hit.
-    static func outcome(from result: CommandResult) -> Outcome {
-        if let launchError = result.launchError {
-            return .failed("could not launch \(executablePath): \(launchError)")
-        }
-        if result.timedOut {
-            return .failed("\(executablePath) did not answer within \(Int(timeout)) s and was stopped")
-        }
-        switch result.status {
-        case 0:
-            guard let payload = payload(fromOutput: result.stdout) else {
-                return .failed("\(executablePath) returned an empty item")
-            }
-            return .payload(payload)
-        case 44:
-            return .itemNotFound
-        default:
-            let detail = String(decoding: result.stderr.prefix(240), as: UTF8.self)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            let suffix = detail.isEmpty ? "" : ": \(detail)"
-            return .failed("\(executablePath) exited \(result.status)\(exitStatusMeaning(result.status))\(suffix)")
-        }
-    }
 
     static func exitStatusMeaning(_ status: Int32) -> String {
         switch status {

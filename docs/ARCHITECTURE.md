@@ -256,7 +256,14 @@ memberwise `init` moved back into the struct, CodexSessionProviderClient
 CodexTelemetryProviderClient+Discovery's +DiscoveryHelpers, DashboardView+Cards'
 +Routing, TokenPlanConsoleAPIClient's +Parsing with `formEncodedBody` promoted,
 KimiLocalTranscriptReader's +Parse with `Turn`/statics promoted,
-TelemetryParseCache's +Core with `lock` promoted). Note: the
+TelemetryParseCache's +Core with `lock` promoted); the 195–242 tier is now
+split too (AntigravityProviderClient+Fetch's +FetchSteps,
+PeriodCompactDashboardCardView's +Blocks/CompactReadoutRow with
+`meterOrderStore` promoted and trailing top-level decls re-homed,
+CursorSessionImportViewSupport's CursorSessionImportModel/+Store/+WebView with
+the import error enums promoted, QwenTokenPlanWebSessionImportView's
+QwenWebSessionImportModel, ClaudeCodeSecurityToolReader's +Command,
+PinnedPanelStore's +Defaults with the struct/class braces re-closed). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops

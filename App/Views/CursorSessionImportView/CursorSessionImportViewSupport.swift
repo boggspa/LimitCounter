@@ -132,81 +132,9 @@ struct CursorSessionImportView: View {
     }
 }
 
-@MainActor
-final class CursorSessionImportModel {
-    let browser = SignInBrowser()
-    var webView: WKWebView { browser.webView }
 
-    func load(startURL: URL) {
-        guard webView.url == nil else { return }
-        webView.load(URLRequest(url: startURL))
-    }
 
-    func captureCookieHeader() async throws -> String {
-        let cookies = try await webView.allCookies()
-        let relevantCookies = cookies.filter { cookie in
-            let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            return domain == "cursor.com"
-                || domain.hasSuffix(".cursor.com")
-                || domain == "cursor.sh"
-                || domain.hasSuffix(".cursor.sh")
-        }
-
-        guard !relevantCookies.isEmpty else {
-            throw CursorSessionImportError.noCookiesFound
-        }
-
-        let header = relevantCookies
-            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            .map { "\($0.name)=\($0.value)" }
-            .joined(separator: "; ")
-
-        guard !header.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw CursorSessionImportError.noCookiesFound
-        }
-
-        return header
-    }
-
-    static func clearStoredWebsiteData() {
-        let store = WKWebsiteDataStore.default()
-        let dataTypes = WKWebsiteDataStore.allWebsiteDataTypes()
-        store.fetchDataRecords(ofTypes: dataTypes) { records in
-            let cursorRecords = records.filter { record in
-                let name = record.displayName.lowercased()
-                return name == "cursor.com"
-                    || name.hasSuffix(".cursor.com")
-                    || name == "cursor.sh"
-                    || name.hasSuffix(".cursor.sh")
-                    || name.contains("cursor")
-            }
-            guard !cursorRecords.isEmpty else { return }
-            store.removeData(ofTypes: dataTypes, for: cursorRecords) {}
-        }
-    }
-}
-
-extension ProviderWebSessionStore {
-    /// The WebKit store an account's importer signs in to.
-    static func dataStore(for account: ProviderAccountKey) -> WKWebsiteDataStore {
-        guard let identifier = identifier(for: account) else { return .default() }
-        return WKWebsiteDataStore(forIdentifier: identifier)
-    }
-
-    /// Deletes a removed account's own store, sign-in and all. A primary
-    /// account's store is WebKit's default, shared with every other importer,
-    /// and is left alone.
-    static func removeStore(for account: ProviderAccountKey) async {
-        guard let identifier = identifier(for: account) else { return }
-        do {
-            try await WKWebsiteDataStore.remove(forIdentifier: identifier)
-        } catch {
-            print("[ProviderWebSessionStore] Could not remove the sign-in store for \(account.rawValue): \(error.localizedDescription)")
-        }
-    }
-}
-
-private enum CursorSessionImportError: LocalizedError {
+enum CursorSessionImportError: LocalizedError {
     case noCookiesFound
 
     var errorDescription: String? {
@@ -217,26 +145,4 @@ private enum CursorSessionImportError: LocalizedError {
     }
 }
 
-extension WKWebView {
-    func allCookies() async throws -> [HTTPCookie] {
-        try await withCheckedThrowingContinuation { continuation in
-            configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
-                continuation.resume(returning: cookies)
-            }
-        }
-    }
-
-    @MainActor
-    func renderedBodyText() async -> String? {
-        await withCheckedContinuation { continuation in
-            evaluateJavaScript("document.body ? document.body.innerText : ''") { value, error in
-                guard error == nil else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                continuation.resume(returning: value as? String)
-            }
-        }
-    }
-}
 
