@@ -10,12 +10,6 @@ import WebKit
 // MARK: - MuseLocalUsageReader
 
 enum MuseLocalUsageReader {
-    private static let maxSessionFiles = 5_000
-    /// Full-file read / streaming prefix budget.
-    private static let maxPrefixBytes = 8 * 1_024 * 1_024
-    /// Skip session files larger than this entirely.
-    private static let maxHardSkipBytes = 32 * 1_024 * 1_024
-    private static let parseCacheProvider = "museSession"
 
     /// What one session file reports, before pricing. Rates are applied on
     /// every read, so a catalog change reprices sessions without re-parsing
@@ -39,18 +33,7 @@ enum MuseLocalUsageReader {
         }
     }
 
-    private struct DailyKey: Hashable {
-        let date: Date
-        let model: String
-    }
 
-    private struct DailyValue {
-        var input = 0.0
-        var output = 0.0
-        var cached = 0.0
-        var requests = 0.0
-        var cost = 0.0
-    }
 
     /// session.jsonl bytes: the whole file up to `maximumBytes`, otherwise the
     /// leading `maximumBytes` cut back to its last newline. Empty when no

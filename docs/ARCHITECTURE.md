@@ -225,7 +225,13 @@ the 225–284 tier is now split too (ClaudeCodeLocalStateReader's +LoadSnapshot,
 QuotaResetDetector's +Observe, AntigravityProviderClient's +Fetch with private
 statics promoted, GrokCLIUsageParser's +Helpers with `usedDisplayFromInvertedLeft`
 promoted, AIUsageTrackerApp's AIUsageAppDelegates with per-OS guards re-nested
-correctly, CodexBankedResetCredits' +Fetch/+Models). Note: the
+correctly, CodexBankedResetCredits' +Fetch/+Models); the 245–279 tier is now split too
+(MuseLocalUsageReader's +Helpers, QuotaCardViewSupport's ProviderBrandIconView/
+ProviderCardTitleText/AccountLabelChip/+Staleness, ClaudePlanInfo's
+ClaudePlanResolver/ClaudeOAuthLog, ClaudeCodeKeychainAccessInspector's +Internals
+with private typealiases promoted, GrokUsageWindowMapper's +Window,
+WidgetEntryViewDispatcher's +LockScreen/+Accessory with the `#if os(iOS)` guard
+re-paired after the split). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
