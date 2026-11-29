@@ -1,0 +1,190 @@
+import Charts
+import SwiftUI
+
+// MARK: - ProviderDetailView
+extension ProviderDetailView {
+
+    var resetsSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Usage Limit Resets")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+
+            GlassCardContainer(style: .panel, accent: accent, cornerRadius: 14) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let credits = snapshot.resetCredits {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: credits.hasAvailableReset ? "ticket.fill" : "ticket")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(credits.hasAvailableReset ? accent : Color.secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(credits.statusLine() ?? "No resets banked")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(credits.hasAvailableReset ? accent : Color.primary)
+                                if let earned = credits.earnedCount, earned > 0 {
+                                    Text(earned == 1 ? "1 reset earned in the last 30 days" : "\(earned) resets earned in the last 30 days")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                if credits.hasAvailableReset, let hint = credits.redeemHint {
+                                    Text(hint)
+                                        .font(.caption2)
+                                        .foregroundStyle(.tertiary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                        if !resetHistoryRows.isEmpty {
+                            Divider().overlay(Color.white.opacity(0.08))
+                        }
+                    }
+
+                    if resetHistoryRows.isEmpty {
+                        Text("No resets in the last 30 days")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    } else {
+                        ForEach(resetHistoryRows.prefix(12)) { row in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Image(systemName: row.systemImage)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(accent)
+                                    .frame(width: 14)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(row.title)
+                                        .font(.caption.weight(.medium))
+                                    if let detail = row.detail, !detail.isEmpty {
+                                        Text(detail)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(2)
+                                    }
+                                }
+                                Spacer(minLength: 8)
+                                Text(row.date.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                                    .monospacedDigit()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    var windowsSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Usage Windows")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+
+            ForEach(snapshot.windows) { window in
+                GlassCardContainer(style: .panel, accent: accent, cornerRadius: 14) {
+                    QuotaWindowRow(window: window, accentColor: accent, providerID: snapshot.providerID)
+                }
+            }
+        }
+    }
+    var analyticsSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Analytics")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+
+            GlassCardContainer(style: .panel, accent: accent, cornerRadius: 14) {
+                UsageAnalyticsOverviewView(providerID: snapshot.providerID, buckets: snapshot.analyticsBuckets, accent: accent)
+            }
+        }
+    }
+    var signalsSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Recent Changes")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+
+            GlassCardContainer(style: .panel, accent: accent, cornerRadius: 14) {
+                VStack(spacing: 8) {
+                    ForEach(snapshot.signals) { signal in
+                        SnapshotSignalNotice(signal: signal, accentColor: accent)
+                    }
+                }
+            }
+        }
+    }
+    var statsSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(snapshot.statsSectionTitle ?? "Periodic Usage")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+
+            GlassCardContainer(style: .panel, accent: accent, cornerRadius: 14) {
+                SnapshotMetricListView(items: statItems, accentColor: accent)
+            }
+        }
+    }
+    var balancesSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(snapshot.balancesSectionTitle ?? "Extra Balance / Credits")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
+
+            GlassCardContainer(style: .panel, accent: accent, cornerRadius: 14) {
+                SnapshotBalanceListView(snapshot: snapshot, accentColor: accent)
+            }
+        }
+    }
+    var emptyWindowsView: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "tray")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+            Text("No usage data available")
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 20)
+    }
+    var integrationSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Integration")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 10) {
+                Text(snapshot.providerID.integrationStatus.badgeTitle)
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .foregroundStyle(accent)
+
+                Text(snapshot.providerID.configurationTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+            }
+
+            Text(snapshot.providerID.configurationDescription)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Text(snapshot.providerID.securityNote)
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    // MARK: - Meta
+    var metaSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Last updated \(snapshot.fetchedAt.relativeString)", systemImage: "clock")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+    }
+}

@@ -231,7 +231,11 @@ ProviderCardTitleText/AccountLabelChip/+Staleness, ClaudePlanInfo's
 ClaudePlanResolver/ClaudeOAuthLog, ClaudeCodeKeychainAccessInspector's +Internals
 with private typealiases promoted, GrokUsageWindowMapper's +Window,
 WidgetEntryViewDispatcher's +LockScreen/+Accessory with the `#if os(iOS)` guard
-re-paired after the split). Note: the
+re-paired after the split); the 235–273 tier is now split too
+(ProviderDetailView+Sections' +MoreSections, DashboardView+iPadViews'
++iPadInsight, MenuBarViews' +Sections with `@StateObject private` promoted,
+CloudSnapshotTransport's +Codec, ProviderSetupRail's +Rows/AddProviderPopover,
+KimiOAuthRefreshCoordinator+RefreshInternals' +Locking). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
