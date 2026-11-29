@@ -246,7 +246,12 @@ ProviderHubUsageReader's +Types, TokenPlanWebClient+Parsing's +ParsingHelpers,
 CodexDetailView's +Sections/CodexDetailView_Previews with `accent` promoted,
 UsageResetAlertBuilder's +Helpers, SyncCoordinator+SyncInternals' +Internals2;
 `test_suites.sh` globs `UsageResetAlertBuilder*.swift` and
-`ProviderHubUsageReader*.swift`). Note: the
+`ProviderHubUsageReader*.swift`); the 225–257 tier is now split too
+(GeminiCodeAssistLiveQuota's GeminiOAuthTokenManager, MetaSpendWatermarkStore's
+MetaRemainingWatermarkStore with `monthKey` fileprivate promoted,
+SyncCoordinator+Refresh's +Timeout, QuotaWindow's +Derived with the explicit
+memberwise `init` moved back into the struct, CodexSessionProviderClient
++Normalization's +Normalization2). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
