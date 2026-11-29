@@ -26,7 +26,7 @@ TS_MODEL_USAGE=(
   Shared/Models/ModelRate*.swift Shared/Models/ModelCostRange.swift Shared/Models/ModelPricingStatus.swift
   Shared/Storage/ModelUsage*.swift
   App/Providers/ModelUsageLog*.swift
-  App/Providers/ProviderHubUsageReader.swift
+  App/Providers/ProviderHubUsageReader*.swift
   App/Providers/ModelUsageProviderLogs*.swift
   App/Views/ModelUsageDashboardData*.swift
 )
@@ -97,7 +97,7 @@ pre__local_notification_delivery() {
 suite__local_notification_delivery() {
   SOURCES=(
     Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
-    Shared/Models/CloudAlertPayload*.swift Shared/Models/CloudAlertKind.swift Shared/Models/ResetAlertPublication.swift Shared/Models/UsageResetAlertBuilder.swift
+    Shared/Models/CloudAlertPayload*.swift Shared/Models/CloudAlertKind.swift Shared/Models/ResetAlertPublication.swift Shared/Models/UsageResetAlertBuilder*.swift
     Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift
     Shared/Storage/TelemetryParseCache*.swift
     Shared/Notifications/AlertNotificationContent.swift
@@ -144,7 +144,7 @@ suite__provider_account() {
   FLAGS=(-enable-testing)
   SOURCES=(
     Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift
-    Shared/Models/CloudAlertPayload*.swift Shared/Models/CloudAlertKind.swift Shared/Models/ResetAlertPublication.swift Shared/Models/UsageResetAlertBuilder.swift
+    Shared/Models/CloudAlertPayload*.swift Shared/Models/CloudAlertKind.swift Shared/Models/ResetAlertPublication.swift Shared/Models/UsageResetAlertBuilder*.swift
     Shared/Models/QuotaResetDetector/*.swift Shared/Models/QuotaResetDetector/*/*.swift
     Shared/Storage/QuotaSnapshotStore/*.swift Shared/Storage/QuotaSnapshotStore/*/*.swift
     Shared/Storage/TelemetryParseCache*.swift
@@ -166,7 +166,7 @@ suite__provider_card_order() {
 
 suite__provider_hub_usage() {
   FLAGS=(-default-isolation MainActor)
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift Shared/Models/ModelRate*.swift Shared/Models/ModelCostRange.swift Shared/Models/ModelPricingStatus.swift App/Providers/ProviderHubUsageReader.swift Tests/ProviderHubUsageTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift Shared/Models/ModelRate*.swift Shared/Models/ModelCostRange.swift Shared/Models/ModelPricingStatus.swift App/Providers/ProviderHubUsageReader*.swift Tests/ProviderHubUsageTests.swift)
 }
 
 suite__provider_setup() {
@@ -187,7 +187,7 @@ suite__quota_period_grouping() {
 }
 
 suite__quota_reset_detector() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/CloudAlertPayload*.swift Shared/Models/CloudAlertKind.swift Shared/Models/ResetAlertPublication.swift Shared/Models/UsageResetAlertBuilder.swift Shared/Models/QuotaResetDetector/*.swift Shared/Models/QuotaResetDetector/*/*.swift Tests/QuotaResetDetectorTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/CloudAlertPayload*.swift Shared/Models/CloudAlertKind.swift Shared/Models/ResetAlertPublication.swift Shared/Models/UsageResetAlertBuilder*.swift Shared/Models/QuotaResetDetector/*.swift Shared/Models/QuotaResetDetector/*/*.swift Tests/QuotaResetDetectorTests.swift)
 }
 
 suite__quota_signal_merge() {
@@ -208,7 +208,7 @@ suite__storage_cache() {
 }
 
 suite__usage_alert_builder() {
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/CloudAlertPayload*.swift Shared/Models/CloudAlertKind.swift Shared/Models/ResetAlertPublication.swift Shared/Models/UsageResetAlertBuilder.swift Tests/UsageAlertBuilderTests.swift)
+  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/CloudAlertPayload*.swift Shared/Models/CloudAlertKind.swift Shared/Models/ResetAlertPublication.swift Shared/Models/UsageResetAlertBuilder*.swift Tests/UsageAlertBuilderTests.swift)
 }
 
 suite__widget_account_parity() {

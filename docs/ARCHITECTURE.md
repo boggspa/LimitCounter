@@ -240,8 +240,13 @@ now split too (GrokUsageWindowMapper+Window's +Parsing, QuotaCardFullAppSize's
 +Sections with `@StateObject private`/`private var` promoted, TaskwraithUnified-
 TelemetrySource's AGBenchBookmarkStore/AGBenchUsageReader+Cache,
 ModelUsageDashboardData's +Types, MuseLocalUsageReader's +Read, ModelRateCatalog's
-+Lookup; `test_suites.sh` globs `App/Views/ModelUsageDashboardData*.swift`).
-Note: the
++Lookup; `test_suites.sh` globs `App/Views/ModelUsageDashboardData*.swift`);
+the 225–263 tier is now split too (CerebrasWebSessionImportView's +Model,
+ProviderHubUsageReader's +Types, TokenPlanWebClient+Parsing's +ParsingHelpers,
+CodexDetailView's +Sections/CodexDetailView_Previews with `accent` promoted,
+UsageResetAlertBuilder's +Helpers, SyncCoordinator+SyncInternals' +Internals2;
+`test_suites.sh` globs `UsageResetAlertBuilder*.swift` and
+`ProviderHubUsageReader*.swift`). Note: the
 member-splitter's append path must use block-form `sub` — string-form
 interprets `\\` in moved regex literals; and appends must insert before the
 last `}` line, not match `\}\n?\z`, or a trailing `#endif` silently drops
