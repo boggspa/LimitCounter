@@ -1,6 +1,8 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require_relative 'swift_regions'
+
 # extract_members.rb <file> <Type> <outfile> <member1,member2,...>
 #
 # Moves named members of a top-level type into `extension Type { ... }` in a new
@@ -57,7 +59,7 @@ end
 code = clean_lines(lines)
 
 # locate the top-level type declaration
-type_idx = lines.index { |l| l =~ /^(?:public |private |fileprivate |internal )?(?:final )?(?:struct|final class|class|enum|actor)\s+#{Regexp.escape(type)}\b/ }
+type_idx = lines.index { |l| l =~ /^(?:(?:public|private|fileprivate|internal|nonisolated|final) )*(?:struct|class|enum|actor)\s+#{Regexp.escape(type)}\b/ }
 abort "type #{type} not found in #{file}" unless type_idx
 
 # find end of type (brace aware, on the cleaned view)
@@ -132,7 +134,8 @@ end
 ranges.sort_by!(&:first)
 ranges.each_cons(2) { |a, b| abort "overlapping member blocks #{a} #{b}" if b.first <= a.last }
 
-moved = ranges.map { |r| lines[r] }.flatten
+original = lines.dup
+moved = ranges.flat_map { |r| SwiftRegions.wrap(original, r) }
 moved_text = moved.join
 
 # promote access keyword on moved declaration lines
@@ -141,7 +144,7 @@ moved = moved.map do |l|
 end
 
 # collect remaining private member names in main file, promote those referenced by moved code
-main_ranges = ((type_idx + 1...type_end).to_a - ranges.flatten)
+main_ranges = ((type_idx + 1...type_end).to_a - ranges.flat_map(&:to_a))
 private_members = {} # name -> line index
 main_ranges.each do |i|
   if (m = lines[i].match(/^    #{PRE}(?:#{DECL})\s+(\w+)/)) && lines[i] =~ /\b(?:private|fileprivate)\b/
@@ -167,19 +170,9 @@ ranges.each do |r|
 end
 lines.compact!
 
-# write extension file: copy leading import/#if/comment header of original
-src = File.readlines(file)
-header = []
-src.each do |l|
-  break if l =~ /^\/\/ MARK:/ || l =~ /^(?:public |private |internal )?(?:struct|final class|class|enum|actor|func|var|let)\b/
-  header << l
-end
-File.write(outfile, header.join + "\n// MARK: - #{type} (extension)\n\nextension #{type} {\n" + moved.join + "}\n")
-
+header = SwiftRegions.imports(original) + "\n" + SwiftRegions.extension_header(original, type)
+File.write(outfile, header + moved.join + "}\n")
 File.write(file, lines.join)
-if moved_text.scan(/^\s*#if/).length != moved_text.scan(/^\s*#endif/).length
-  puts "  WARNING: moved blocks contain an unbalanced #if/#endif — wrap the extension body accordingly"
-end
 puts "#{file}: moved #{ranges.length} blocks (#{ranges.map { |r| r.last - r.first + 1 }.sum} lines) -> #{outfile}"
 puts "  promoted in main file: #{promoted.join(', ')}" unless promoted.empty?
 puts "  moved members: #{names.join(', ')}"

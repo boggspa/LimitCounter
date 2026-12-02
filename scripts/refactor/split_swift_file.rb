@@ -85,12 +85,23 @@ def split_by_decls(lines, base, max_lines)
   # whole-file `#if … #endif` wrapper (e.g. everything inside #if os(macOS)):
   # peel it off and re-wrap every output chunk individually
   wrapper = nil
-  first_if = lines.index { |l| l =~ /^#if/ }
+  first_if = lines.index { |l| l =~ /^#if\b/ }
   first_decl = lines.index { |l| l =~ boundary_re }
-  if first_if && first_decl && first_if < first_decl && lines.last =~ /^#endif/ &&
-     !unbalanced?(lines[(first_if + 1)...-1] || [])
-    wrapper = [lines[first_if], lines.last]
-    lines = lines[0...first_if] + (lines[(first_if + 1)...-1] || [])
+  last_code = lines.rindex { |l| !l.strip.empty? && !l.lstrip.start_with?('//') }
+  if first_if && first_decl && first_if < first_decl && last_code
+    depth = 0
+    single_branch = true
+    closing = (first_if..last_code).find do |i|
+      line = lines[i].strip
+      depth += 1 if line.match?(/^#if\b/)
+      single_branch = false if depth == 1 && line.match?(/^#(?:else|elseif)\b/)
+      depth -= 1 if line.match?(/^#endif\b/)
+      depth.zero?
+    end
+    if single_branch && closing == last_code
+      wrapper = [lines[first_if], lines[closing]]
+      lines = lines[0...first_if] + lines[(first_if + 1)...closing] + lines[(closing + 1)..-1]
+    end
   end
 
   i = 0
@@ -152,6 +163,11 @@ def split_by_decls(lines, base, max_lines)
     body = decl ? ["// MARK: - #{decl}"] + c : c
     body = [wrapper[0]] + body + [wrapper[1]] if wrapper
     { title: decl || 'Part', lines: body }
+  end
+  if wrapper
+    # Imports before the outer guard (e.g. SwiftUI) remain available everywhere.
+    unconditional = lines[0...first_if]
+    imports = unconditional + [wrapper[0]] + imports.drop(unconditional.length) + [wrapper[1]]
   end
   [imports, chunks]
 end

@@ -1,6 +1,8 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require_relative 'swift_regions'
+
 # extract_toplevel.rb <file> <DeclName> <outfile> [--keep-access]
 #
 # Moves a top-level type/func/extension declaration (found by name at column 0)
@@ -75,7 +77,8 @@ next_decl_re = /^(?:public |private |fileprivate |internal |nonisolated |final )
   end
 end
 abort "could not find end of #{decl}" unless fin
-block = lines[start..fin]
+header = SwiftRegions.imports(lines)
+block = SwiftRegions.wrap(lines, start..fin)
 block = block.map { |l| keep_access ? l : l.sub(/^(?:public |private |fileprivate |internal )?((?:nonisolated |final )*)(?:private|fileprivate)\s+/, '\1\2') } unless keep_access
 
 lines[start..fin] = nil
@@ -87,11 +90,6 @@ if File.exist?(outfile)
   # append mode: multiple decls into one file
   File.open(outfile, 'a') { |fh| fh.write("\n// MARK: - #{decl}\n\n" + block.join + "\n") }
 else
-  header = []
-  File.readlines(file).each do |l|
-    break if l =~ /^\/\/ MARK:/ || l =~ /^(?:public |private |fileprivate |internal |nonisolated )?(?:struct|final class|class|enum|actor|extension|func|var|let)\b/
-    header << l
-  end
-  File.write(outfile, header.join + "\n// MARK: - #{decl}\n\n" + block.join + "\n")
+  File.write(outfile, header + "\n// MARK: - #{decl}\n\n" + block.join + "\n")
 end
 puts "#{file}: moved #{decl} (#{fin - start + 1} lines) -> #{outfile}"

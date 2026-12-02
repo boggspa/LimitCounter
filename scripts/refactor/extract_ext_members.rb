@@ -1,6 +1,8 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require_relative 'swift_regions'
+
 # extract_ext_members.rb <file> <Type> <outfile> <member1,member2,...>
 #
 # Like extract_members.rb, but for files that only contain `extension Type { ... }`
@@ -52,7 +54,7 @@ def clean_lines(lines)
 end
 code = clean_lines(lines)
 
-moved = []
+ranges = []
 names.each do |name|
   re = /^    (?:public |private |fileprivate |static |final |nonisolated |@\w+\(.*\)\s+|@\w+\s+)*(?:func|var|let|init|struct|enum|class)\s+#{Regexp.escape(name)}\b/
   start = lines.index { |l| l =~ re }
@@ -72,16 +74,14 @@ names.each do |name|
     end
   end
   abort "could not find end of #{name}" unless fin
-  moved << lines[start..fin].join
-  lines[start..fin] = nil
+  start -= 1 while start.positive? && lines[start - 1].match?(/^    (?:@\w+|\/\/\/)/)
+  ranges << (start..fin)
 end
-lines.compact!
+ranges.sort_by!(&:begin)
+ranges.each_cons(2) { |a, b| abort 'overlapping Swift members' if b.begin <= a.end }
+header = SwiftRegions.imports(lines) + "\n" + SwiftRegions.extension_header(lines, type)
+moved = ranges.flat_map { |range| SwiftRegions.wrap(lines, range) }.join
+ranges.reverse_each { |range| lines.slice!(range) }
+File.write(outfile, header + moved + "}\n")
 File.write(file, lines.join)
-
-header = []
-File.readlines(file).each do |l|
-  break if l =~ /^\/\/ MARK:/ || l =~ /^extension\b/
-  header << l
-end
-File.write(outfile, header.join + "\n// MARK: - #{type} (extension)\n\nextension #{type} {\n" + moved.join + "}\n")
 puts "#{file}: moved #{names.join(', ')} -> #{outfile}"

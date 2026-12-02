@@ -58,8 +58,19 @@ marker_files() {
 marker_is_reserved() {
   case "$(basename "$1")" in
     .WORK-IN-PROGRESS-taskwraith-runtime-*|.WORK-IN-PROGRESS-taskwraith-contribution-*) return 0;;
-    *) return 1;;
   esac
+  jq -e '.derived == true or .agent == "taskwraith-runtime" or .agent == "taskwraith-contribution"' "$1" >/dev/null 2>&1
+}
+
+# Only well-formed manual claims can be changed by this tool.
+manual_claim_owned() {
+  local marker="$1"
+  [ -f "$marker" ] && [ ! -L "$marker" ] && ! marker_is_reserved "$marker" &&
+    jq -e --arg agent "$(agent_id)" '
+      .kind == "manual-claim" and .derived == false and .agent == $agent
+      and (.pid | type == "number" and . > 0)
+      and (.paths | type == "array" and length > 0 and all(.[]; type == "string" and length > 0))
+    ' "$marker" >/dev/null 2>&1
 }
 
 marker_field() { jq -r "$2" "$1" 2>/dev/null || true; }
@@ -130,12 +141,15 @@ cmd_claim() {
   expires="$(plus_minutes_iso "$CLAIM_LEASE_MINUTES")"
   marker="$CLAIM_ROOT/.WORK-IN-PROGRESS-$me-$slug.json"
   if [ -e "$marker" ]; then echo "claim: $marker already exists; renew or release it first" >&2; return 2; fi
+  local host_pid="${LIMIT_COUNTER_HOST_PID:-$PPID}"
+  case "$host_pid" in ''|*[!0-9]*|0) echo "claim: invalid host PID" >&2; return 2;; esac
+  pid_alive "$host_pid" || { echo "claim: host PID is not alive" >&2; return 2; }
   local paths_json
   paths_json="$(printf '%s\n' "$@" | jq -R . | jq -s .)"
   jq -n \
     --arg agent "$me" --arg task "$task" \
     --arg started "$started" --arg expires "$expires" --arg heartbeat "$started" \
-    --arg host "$(hostname -s)" --argjson pid "${LIMIT_COUNTER_HOST_PID:-$PPID}" --argjson paths "$paths_json" \
+    --arg host "$(hostname -s)" --argjson pid "$host_pid" --argjson paths "$paths_json" \
     '{agent: $agent, task: $task, started: $started, expires: $expires,
       heartbeat: $heartbeat, pid: $pid, host: $host, paths: $paths,
       kind: "manual-claim", derived: false, auto_release: true}' > "$marker"
@@ -151,7 +165,7 @@ cmd_renew() {
   [ "$(marker_field "$marker" '.agent')" = "$me" ] || { echo "renew: not your claim" >&2; return 2; }
   expires="$(plus_minutes_iso "$CLAIM_LEASE_MINUTES")"
   jq --arg expires "$expires" --arg heartbeat "$(now_iso)" \
-    '.expires = $expires | .heartbeat = $heartbeat' "$marker" > "$marker.tmp" && mv "$marker.tmp" "$marker"
+    '.started = $heartbeat | .expires = $expires | .heartbeat = $heartbeat' "$marker" > "$marker.tmp" && mv "$marker.tmp" "$marker"
   echo "renewed '$slug' until $expires"
 }
 

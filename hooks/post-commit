@@ -10,18 +10,32 @@ ROOT="$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/agent/claim.sh
 source "$ROOT/scripts/agent/claim.sh"
 
-me="$(agent_id)"
+# A clean path may be work promised for later. Only the commit touching every
+# claimed path can release this session's claim.
 while IFS= read -r m; do
-  marker_is_reserved "$m" && continue
-  [ "$(marker_field "$m" '.agent // empty')" = "$me" ] || continue
+  manual_claim_owned "$m" || continue
   [ "$(marker_field "$m" '.auto_release // false')" = "true" ] || continue
-  dirty=0
+  owner="$(marker_field "$m" '.pid')"
+  if [ -n "${LIMIT_COUNTER_HOST_PID:-}" ]; then
+    [ "$owner" = "$LIMIT_COUNTER_HOST_PID" ] || continue
+  else
+    ancestor=$PPID
+    while [ "$ancestor" -gt 1 ] && [ "$ancestor" != "$owner" ]; do
+      ancestor="$(ps -p "$ancestor" -o ppid= | tr -d ' ')" || break
+      [ -n "$ancestor" ] || break
+    done
+    [ "$ancestor" = "$owner" ] || continue
+  fi
+  complete=1
   while IFS= read -r p; do
-    [ -z "$p" ] && continue
-    if [ -n "$(git status --porcelain -- "$p")" ]; then dirty=1; break; fi
-  done < <(jq -r '.paths[]?' "$m" 2>/dev/null)
-  if [ "$dirty" -eq 0 ]; then
+    if [ -n "$(git status --porcelain -- "$p")" ] ||
+       [ -z "$(git diff-tree --root -m --no-commit-id --name-only -r HEAD -- "$p")" ]; then
+      complete=0
+      break
+    fi
+  done < <(jq -r '.paths[]' "$m")
+  if [ "$complete" -eq 1 ]; then
     rm "$m"
-    echo "post-commit: released claim $(basename "$m") — claimed paths are committed"
+    echo "post-commit: released claim $(basename "$m")"
   fi
 done < <(marker_files)

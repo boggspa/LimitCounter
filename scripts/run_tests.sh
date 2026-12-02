@@ -69,15 +69,17 @@ run_one() {
     echo "run_tests: unknown suite '$name' (see --list)" >&2
     return 1
   fi
-  SOURCES=() FLAGS=() FRAMEWORKS=() LIBS=() RUN_ARGS="" RUN_ARGS_FROM_ROOT=0 PRE=""
+  SOURCES=() FLAGS=() FRAMEWORKS=() LIBS=() RUN_ARGS_FROM_ROOT=0 PRE=""
   "$fn"
   [ -n "$PRE" ] && "$PRE"
 
   out="$TEST_BIN_DIR/$name"
   mkdir -p "$TEST_BIN_DIR" "$TEST_SRC_DIR"
-  [ "$RUN_ARGS_FROM_ROOT" -eq 1 ] && RUN_ARGS="$ROOT_DIR"
+  local run_args=()
+  if [ "$RUN_ARGS_FROM_ROOT" -eq 1 ]; then run_args+=("$ROOT_DIR"); fi
 
-  local args=(xcrun --sdk macosx swiftc)
+  # These are single-use test programs. Compile the split sources in one frontend pass.
+  local args=(xcrun --sdk macosx swiftc -whole-module-optimization)
   args+=(${FLAGS[@]+"${FLAGS[@]}"})
   args+=("${SOURCES[@]}")
   local f
@@ -91,7 +93,7 @@ run_one() {
   "${args[@]}"
   rc=$?
   if [ "$rc" -eq 0 ]; then
-    "$out" $RUN_ARGS
+    "$out" ${run_args[@]+"${run_args[@]}"}
     rc=$?
   fi
   set -e
