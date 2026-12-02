@@ -5,7 +5,7 @@ import SQLite3
 /// Used serially by ModelUsageLogScanner. One row per file/call permits a changed or
 /// truncated file to replace its own contribution atomically. Global ranking collapses
 /// copied transcripts while retaining the most complete response, not the first chunk.
-extension ModelUsageLedger {
+nonisolated extension ModelUsageLedger {
 
     /// Notes the earliest instant a replaced file's changed calls reach, counting every copy
     /// of each changed call in any file, before and after, since those copies decide its

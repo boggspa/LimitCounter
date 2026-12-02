@@ -14,7 +14,7 @@ import Darwin
 
 // MARK: - GrokUsageWindowMapper (extension)
 
-extension GrokUsageWindowMapper {
+nonisolated extension GrokUsageWindowMapper {
 
     static func parseResetDate(
         iso: String?,

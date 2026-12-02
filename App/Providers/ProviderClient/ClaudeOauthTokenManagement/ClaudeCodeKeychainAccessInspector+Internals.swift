@@ -18,7 +18,7 @@ import Darwin
 /// the decrypt authorization, so none of this can put up a dialog — which is
 /// the whole point. The pure evaluator is `access(decryptEntries:…)`, kept
 /// free of Security types so it can be tested anywhere.
-extension ClaudeCodeKeychainAccessInspector {
+nonisolated extension ClaudeCodeKeychainAccessInspector {
 
     /// One entry of an item's decrypt ACL, as the evaluator sees it.
     struct DecryptEntry: Equatable, Sendable {

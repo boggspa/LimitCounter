@@ -11,7 +11,7 @@ import Darwin
 
 // MARK: - GrokCLIUsageParser
 
-extension GrokCLIUsageParser {
+nonisolated extension GrokCLIUsageParser {
 
     struct RegexMatch {
         let values: [String?]

@@ -27,7 +27,7 @@ import Darwin
 /// process, however often the CLI rewrites it. The tool is only ever run
 /// after `ClaudeCodeKeychainAccessInspector` has confirmed that trust, and it
 /// is stopped if it does not answer in time, so it cannot hang a refresh.
-extension ClaudeCodeSecurityToolReader {
+nonisolated extension ClaudeCodeSecurityToolReader {
 
     /// Claude Code's own argument order, so the two reads are the same request.
     static func arguments(service: String, account: String) -> [String] {

@@ -3,7 +3,7 @@ import Foundation
 
 
 
-extension ModelRateCatalog {
+nonisolated extension ModelRateCatalog {
 
     static let rateIndices = Dictionary(rates.enumerated().map {
         ("\($0.element.provider)/\($0.element.model)", $0.offset)

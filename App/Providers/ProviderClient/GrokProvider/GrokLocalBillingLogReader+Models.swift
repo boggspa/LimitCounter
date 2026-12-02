@@ -11,7 +11,7 @@ import Darwin
 
 // MARK: - GrokLocalBillingLogReader
 
-extension GrokLocalBillingLogReader {
+nonisolated extension GrokLocalBillingLogReader {
 
     struct BillingLogEntry: Decodable {
         let ts: String?

@@ -29,7 +29,7 @@ import Darwin
 /// fails it rather than asking, except the last-resort in-process read of an
 /// explicit refresh, which is the one place a prompt is welcome. See
 /// `ClaudeCodeKeychainReadPlanner`.
-extension ClaudeKeychainStore {
+nonisolated extension ClaudeKeychainStore {
 
     static func modificationDate(service: String) -> Date? {
         var query: [String: Any] = [

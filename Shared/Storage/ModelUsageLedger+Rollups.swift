@@ -5,7 +5,7 @@ import SQLite3
 /// Used serially by ModelUsageLogScanner. One row per file/call permits a changed or
 /// truncated file to replace its own contribution atomically. Global ranking collapses
 /// copied transcripts while retaining the most complete response, not the first chunk.
-extension ModelUsageLedger {
+nonisolated extension ModelUsageLedger {
 
     func rollups(now: Date) throws -> [ModelUsageRollup] { try rollupPass(now: now).buckets }
     /// Buckets of the winning copy of every call first seen from `from` on (every call when

@@ -11,7 +11,7 @@ import Darwin
 
 // MARK: - GrokLocalBillingLogReader
 
-extension GrokLocalBillingLogReader {
+nonisolated extension GrokLocalBillingLogReader {
 
     static let maxTailBytes: UInt64 = 1_000_000
     static func readTailText(from url: URL) -> String? {

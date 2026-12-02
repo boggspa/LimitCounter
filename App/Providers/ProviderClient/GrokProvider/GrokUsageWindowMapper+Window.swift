@@ -14,7 +14,7 @@ import Darwin
 
 // MARK: - GrokUsageWindowMapper (extension)
 
-extension GrokUsageWindowMapper {
+nonisolated extension GrokUsageWindowMapper {
     static func quotaWindow(from snapshot: GrokUsageSnapshot, now: Date = Date()) -> QuotaWindow? {
         guard snapshot.isObserved else { return nil }
         let usageKind = snapshot.usageKind?.lowercased() ?? ""

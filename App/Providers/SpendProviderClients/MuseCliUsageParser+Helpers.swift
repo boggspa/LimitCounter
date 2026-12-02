@@ -15,7 +15,7 @@ import WebKit
 /// redraw arrives as `Subscription·MuseCodeHighUsageCurrent14%used·Resets…`
 /// while a full redraw keeps the spacing. Every match therefore runs against
 /// the *whitespace-stripped* text, which is identical in both cases.
-extension MuseCliUsageParser {
+nonisolated extension MuseCliUsageParser {
 
     /// ESC is embedded as a Swift escape rather than a regex escape: ICU
     /// understands `\\uHHHH` but not Swift's `\\u{...}`, and a literal control

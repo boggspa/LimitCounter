@@ -3,7 +3,7 @@ import Foundation
 
 
 
-extension ModelRateCatalog {
+nonisolated extension ModelRateCatalog {
 
     static func resolve(source: String, model: String) -> ModelRate? {
         let name = model.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
