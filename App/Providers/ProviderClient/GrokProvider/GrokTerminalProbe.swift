@@ -9,6 +9,7 @@ import Darwin
 #endif
 
 
+#if os(macOS)
 // MARK: - runGrokUsageProbe
 
 func runGrokUsageProbe(binaryURL: URL, grokHomeURL: URL) -> GrokUsageSnapshot? {
@@ -176,4 +177,4 @@ func writePTYString(_ string: String, to fd: Int32) {
         _ = write(fd, baseAddress, pointer.count)
     }
 }
-
+#endif

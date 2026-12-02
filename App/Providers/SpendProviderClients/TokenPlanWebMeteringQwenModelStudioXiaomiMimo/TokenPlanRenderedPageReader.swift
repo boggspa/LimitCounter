@@ -7,6 +7,7 @@ import WebKit
 #endif
 
 
+#if os(macOS)
 // MARK: - TokenPlanRenderedPageReader
 
 /// Loads the same browser session used during import.
@@ -19,4 +20,4 @@ enum TokenPlanRenderedPageReader {
         return TokenPlanWebClient.parse(html: text, resetDatePolicy: resetDatePolicy)
     }
 }
-
+#endif

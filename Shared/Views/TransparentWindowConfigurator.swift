@@ -5,6 +5,7 @@ import AppKit
 
 
 
+#if os(macOS)
 // MARK: - TransparentWindowConfigurator
 
 public struct TransparentWindowConfigurator: NSViewRepresentable {
@@ -52,4 +53,4 @@ public struct TransparentWindowConfigurator: NSViewRepresentable {
         }
     }
 }
-
+#endif

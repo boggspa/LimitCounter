@@ -7,6 +7,7 @@ import WebKit
 #endif
 
 
+#if os(macOS)
 // MARK: - MuseCliUsageProbe
 
 /// Drives the Muse TUI under a pty and reads its `/usage` screen, mirroring
@@ -158,4 +159,4 @@ enum MuseCliUsageProbe {
         return String(homePath[..<range.lowerBound])
     }
 }
-
+#endif

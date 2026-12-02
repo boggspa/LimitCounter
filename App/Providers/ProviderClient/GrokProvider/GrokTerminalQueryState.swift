@@ -9,6 +9,7 @@ import Darwin
 #endif
 
 
+#if os(macOS)
 // MARK: - GrokTerminalQueryState
 
 struct GrokTerminalQueryState {
@@ -17,4 +18,4 @@ struct GrokTerminalQueryState {
     var answeredPrimaryAttributes = false
     var answeredSecondaryAttributes = false
 }
-
+#endif

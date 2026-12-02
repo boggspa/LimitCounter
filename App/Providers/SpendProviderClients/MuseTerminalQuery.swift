@@ -7,6 +7,7 @@ import WebKit
 #endif
 
 
+#if os(macOS)
 // MARK: - MuseTerminalQueryState
 
 struct MuseTerminalQueryState {
@@ -23,7 +24,6 @@ struct MuseTerminalQueryState {
 
 /// The TUI blocks its first paint until these capability queries are answered.
 
-#if os(macOS)
 
 
 func respondToMuseTerminalQueries(
@@ -58,7 +58,6 @@ func respondToMuseTerminalQueries(
     }
 }
 
-#endif
 
 
 // MARK: - writeMusePTYString
@@ -70,4 +69,4 @@ func writeMusePTYString(_ string: String, to fd: Int32) {
         _ = write(fd, baseAddress, pointer.count)
     }
 }
-
+#endif

@@ -7,6 +7,7 @@ import WebKit
 #endif
 
 
+#if os(macOS)
 // MARK: - MuseSubscriptionRenderedPageReader
 
 /// Uses the persistent console session, including refreshed cookies and local storage.
@@ -20,4 +21,4 @@ enum MuseSubscriptionRenderedPageReader {
         return MuseSubscriptionWebClient.parse(renderedText: text, now: now)
     }
 }
-
+#endif

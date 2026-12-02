@@ -34,6 +34,7 @@ extension ClaudeCodeKeychainAccessInspector {
             self.promptSelector = promptSelector
         }
     }
+    #if os(macOS)
     static func accessList(of item: SecKeychainItem) -> ClaudeCodeKeychainItemAccess {
         guard let copyAccess = SecurityFrameworkSymbols.function(
                   "SecKeychainItemCopyAccess", as: CopyAccessFunction.self),
@@ -123,4 +124,5 @@ extension ClaudeCodeKeychainAccessInspector {
         }
         return paths
     }()
+    #endif
 }

@@ -1,8 +1,6 @@
 import CryptoKit
 import Foundation
 import WidgetKit
-#if os(macOS)
-import AppKit
 
 // MARK: - ProviderID (extension)
 
@@ -221,5 +219,3 @@ extension ProviderID {
           }
       }
 }
-
-#endif

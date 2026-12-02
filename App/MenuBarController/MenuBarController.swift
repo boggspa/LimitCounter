@@ -1,7 +1,6 @@
 import SwiftUI
-import AppKit
-
 #if os(macOS)
+import AppKit
 // MARK: - MenuBarController
 @MainActor
 final class MenuBarController: NSObject {

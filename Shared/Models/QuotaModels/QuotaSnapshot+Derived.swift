@@ -1,8 +1,6 @@
 import CryptoKit
 import Foundation
 import WidgetKit
-#if os(macOS)
-import AppKit
 
 // MARK: - QuotaSnapshot (extension)
 
@@ -148,5 +146,3 @@ extension QuotaSnapshot {
         windows.first
     }
 }
-
-#endif

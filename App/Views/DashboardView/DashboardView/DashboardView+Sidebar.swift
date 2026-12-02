@@ -7,6 +7,7 @@ import Photos
 #endif
 
 
+#if os(macOS)
 // MARK: - DashboardView (extension)
 
 extension DashboardView {
@@ -135,3 +136,4 @@ extension DashboardView {
         }
     }
 }
+#endif

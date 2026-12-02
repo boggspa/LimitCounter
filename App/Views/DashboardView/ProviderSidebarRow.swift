@@ -7,6 +7,7 @@ import Photos
 #endif
 
 
+#if os(macOS)
 // MARK: - ProviderSidebarRow
 
 struct ProviderSidebarRow: View {
@@ -76,4 +77,4 @@ struct ProviderSidebarRow: View {
         }
     }
 }
-
+#endif

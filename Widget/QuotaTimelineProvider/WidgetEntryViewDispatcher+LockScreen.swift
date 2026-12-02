@@ -2,6 +2,7 @@ import WidgetKit
 import SwiftUI
 import AppIntents
 
+#if os(iOS)
 // MARK: - Widget Entry View (dispatcher)
 
 extension QuotaWidgetEntryView {
@@ -77,3 +78,4 @@ extension QuotaWidgetEntryView {
         return label
     }
 }
+#endif

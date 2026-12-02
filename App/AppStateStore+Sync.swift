@@ -107,11 +107,14 @@ extension AppStateStore {
         #endif
         pruneStoredUsageAlerts()
     }
+    #if os(macOS)
     func bootstrapHeadless() {
         if isHeadlessMode {
             NSApplication.shared.setActivationPolicy(.accessory)
         }
     }
+    #endif
+
     #if os(iOS)
     func handleRemoteNotification(userInfo: [AnyHashable: Any]) async -> Bool {
         guard cloudSync.isCloudKitNotification(userInfo) else {

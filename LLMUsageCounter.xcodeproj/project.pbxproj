@@ -234,7 +234,6 @@
 		5C0DE11A0B2C3D4E5F601A02 /* ModelUsageProviderLogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0DE11A0B2C3D4E5F601A01 /* ModelUsageProviderLogs.swift */; };
 		5CFB8EE33F4C0365E37529F9 /* ProviderHubUsageSourceRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F02A141D3F0DACDF0FBCBBF /* ProviderHubUsageSourceRow.swift */; };
 		5D23287BF7956B3AF95380ED /* CursorProviderClient+UsageParsing.swift in Sources */ = {isa = PBXBuildFile; fileRef = E27DCC8DEFFB53DAD5D1ACF2 /* CursorProviderClient+UsageParsing.swift */; };
-		5DC532540B77C99076ACF5CC /* ClaudePlanResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0FD044135D177D31A00E23 /* ClaudePlanResolver.swift */; };
 		5DE2C063C73D6C047C93FDD1 /* UsageAlertToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83B9B19EB1C45F8C41DFE917 /* UsageAlertToastView.swift */; };
 		5E15E6B32F51188FF457D047 /* ClaudeModelLimitDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49BD3E3FFC8334C3ED6DE84E /* ClaudeModelLimitDiagnostics.swift */; };
 		5E8A5A0773F0CE5C7CF8231A /* LiquidGlassCardModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6FD710B9805D07A55058778 /* LiquidGlassCardModifier.swift */; };
@@ -1244,7 +1243,6 @@
 		FA1200030000000000000003 /* MiniMaxProviderClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MiniMaxProviderClient.swift; path = App/Providers/MiniMaxProviderClient.swift; sourceTree = SOURCE_ROOT; };
 		FA216E370515CA78FC82BB5B /* DashboardView+Routing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = "DashboardView+Routing.swift"; path = "App/Views/DashboardView/DashboardView/DashboardView+Routing.swift"; sourceTree = SOURCE_ROOT; };
 		FAA0FF4F32D2E92E255D9C62 /* ProviderClientProtocol.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProviderClientProtocol.swift; path = App/Providers/ProviderClient/ProviderClientProtocol.swift; sourceTree = SOURCE_ROOT; };
-		FB0FD044135D177D31A00E23 /* ClaudePlanResolver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ClaudePlanResolver.swift; path = App/Providers/ProviderClient/ClaudeOauthTokenManagement/ClaudePlanResolver.swift; sourceTree = SOURCE_ROOT; };
 		FB80C6AAE29F40800E611B30 /* CodexSessionProviderClient+Fetching.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = "CodexSessionProviderClient+Fetching.swift"; path = "App/Providers/ProviderClient/CodexSessionClient/CodexSessionProviderClient+Fetching.swift"; sourceTree = SOURCE_ROOT; };
 		FBA6DEE70D1B65ABFEFBAD9E /* ProviderSetupPolicy+Saving.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = "ProviderSetupPolicy+Saving.swift"; path = "App/Providers/ProviderSetupPolicy+Saving.swift"; sourceTree = SOURCE_ROOT; };
 		FC46636EA07522D1C2C4731E /* OpenAICostResult.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OpenAICostResult.swift; path = App/Providers/ProviderClient/OpenaiUsageClient/OpenAICostResult.swift; sourceTree = SOURCE_ROOT; };
@@ -2985,7 +2983,6 @@
 			isa = PBXGroup;
 			children = (
 				9BF54AEC7E65315C79DDB74A /* ClaudePlanResolver.swift */,
-				FB0FD044135D177D31A00E23 /* ClaudePlanResolver.swift */,
 			);
 			name = ClaudePlanResolver;
 			path = ClaudePlanResolver;
@@ -6838,7 +6835,6 @@
 				827376E3771478045D1EE026 /* ProviderCardTitleText.swift in Sources */,
 				ABB560DD7ED4A2688D3B6CB1 /* AccountLabelChip.swift in Sources */,
 				F5D6ED6C76C11DA701ED3828 /* QuotaCardViewSupport+Staleness.swift in Sources */,
-				5DC532540B77C99076ACF5CC /* ClaudePlanResolver.swift in Sources */,
 				FC99DF8F94E3573F1F737CBF /* ClaudeOAuthLog.swift in Sources */,
 				477C39EBC62D20C2E8CE148F /* ClaudeCodeKeychainAccessInspector+Internals.swift in Sources */,
 				25147BEF3CC27D3D2AE1E459 /* GrokUsageWindowMapper+Window.swift in Sources */,

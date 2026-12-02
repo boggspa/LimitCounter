@@ -7,6 +7,7 @@ import WebKit
 #endif
 
 
+#if os(macOS)
 // MARK: - ImportedSessionPageReader
 
 /// Renders with the importer's WebKit store. Its current cookies and local
@@ -133,4 +134,4 @@ final class ImportedSessionPageReader: NSObject, WKNavigationDelegate {
         continuation.resume(with: result)
     }
 }
-
+#endif

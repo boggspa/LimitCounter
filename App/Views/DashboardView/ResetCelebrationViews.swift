@@ -119,6 +119,7 @@ struct ResetOrbitingSpark: View {
 }
 
 
+#if os(macOS)
 // MARK: - SidebarUtilityRow
 
 struct SidebarUtilityRow: View {
@@ -175,4 +176,4 @@ struct SidebarUtilityRow: View {
         .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 }
-
+#endif
