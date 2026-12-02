@@ -25,6 +25,7 @@ struct ModelUsageSourceTests {
         try await taskWraithPrivateHomes()
         try await nativeCLILogs()
         try await mistralVibeSessions()
+        try await desktopActivity()
         print("Model usage sources: \(checks) checks passed")
     }
 
@@ -291,6 +292,76 @@ struct ModelUsageSourceTests {
         let sources = Set(ModelUsageInsightData(archive: archive, snapshots: [card]).entries.map(\.source))
         expect(!sources.contains("mistral:localEstimate") && sources.contains("mistral:officialAPI") && sources.contains("mistral"),
                "Measured Vibe history replaces the card's estimates, never its API spend")
+    }
+
+    static func desktopActivity() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let brain = root.appendingPathComponent(".gemini/antigravity/brain")
+        let logs = brain.appendingPathComponent("\(UUID().uuidString)/.system_generated/logs")
+        let transcript = logs.appendingPathComponent("transcript.jsonl")
+        let step: [String: Any] = ["step_index": 7, "created_at": "2026-12-02T03:15:00Z",
+            "model": "gemini-test", "input_tokens": 20, "cache_read_tokens": 90, "output_tokens": 4]
+        try write(step, to: transcript)
+        try write(step, to: logs.appendingPathComponent("transcript_full.jsonl"))
+        try write(step, to: brain.appendingPathComponent("scratch/transcript.jsonl"))
+
+        let vibe = root.appendingPathComponent(".vibe/logs/session/unified/test")
+        let current = vibe.appendingPathComponent("CURRENT")
+        let projection = vibe.appendingPathComponent("generations/0001/projection-state.json")
+        let stamp = date("2026-12-01T01:15:00Z").timeIntervalSince1970 * 1000
+        var session: [String: Any] = ["id": "vibe-session", "createdAt": stamp,
+            "updatedAt": stamp + 86400000, "tokenUsage": ["inputTokens": 200, "cachedInputTokens": 160,
+                "outputTokens": 15, "totalTokens": 215], "contextUsage": ["totalTokens": 999999]]
+        try write(["snapshot": ["session": session]], to: projection)
+        try write(["generation": "0001"], to: current)
+        try write(["entry": ["session": session, "metadata": ["active_model": "mistral-test"]]],
+                  to: vibe.appendingPathComponent("listing-summary.json"))
+
+        let grok = root.appendingPathComponent(".grok/sessions")
+        let seat = UUID().uuidString
+        let turn: [String: Any] = ["turnNumber": 1, "endedAt": "2026-12-01T03:15:00Z", "primaryModelId": "grok-test",
+            "inputTokens": 120, "cachedReadTokens": 90, "outputTokens": 8, "modelCalls": 1]
+        for folder in [grok, root.appendingPathComponent("other/sessions")] {
+            try write(["turns": [turn]], to: folder.appendingPathComponent("project/\(seat)/usage.json"))
+        }
+        let now = date("2026-12-02T08:00:00Z")
+        let ledger = root.appendingPathComponent("ledger")
+        let scanner = ModelUsageLogScanner(directory: ledger)
+        let roots: [LocalModelUsageSource: [URL]] = [.antigravity: [brain, root.appendingPathComponent(".gemini")],
+            .mistral: [root.appendingPathComponent(".vibe")], .grok: [grok, root.appendingPathComponent("other/sessions")]]
+        var archive = try await scanner.scan(accountRoots: roots, now: now)
+        expect(archive.buckets.count == 3, "Overlapping grants, mirrored transcripts and duplicate Grok sessions count once")
+        let rows = Dictionary(uniqueKeysWithValues: archive.buckets.map { ($0.source, $0) })
+        expect(rows["antigravity"]?.tokens == ModelTokenCounts(input: 20, cacheRead: 90, output: 4), "Antigravity cache is in addition to uncached input")
+        expect(rows["grok"]?.tokens.total == 128 && rows["grok"]?.start == date("2026-12-01T03:15:00Z"), "X subscription Grok turns keep their measured time and total")
+        expect(rows["mistral"]?.model == "mistral-test" && rows["mistral"]?.runs == 1 && rows["mistral"]?.start == date("2026-12-01T01:15:00Z"),
+               "Vibe desktop reports a run at its creation time")
+        expect(rows["mistral"]?.tokens == ModelTokenCounts(input: 40, cacheRead: 160, output: 15), "Vibe lifetime, context and cache totals count once")
+
+        let copy = UsageEvent(timestamp: date("2026-12-01T03:19:00Z"), tokens: 128, type: .message)
+        let other = UsageEvent(timestamp: date("2026-12-01T07:10:00Z"), tokens: 22, type: .message)
+        let differentModel = UsageEvent(timestamp: copy.timestamp, tokens: 9, model: "different-model", type: .message)
+        let card = QuotaSnapshot(providerID: .grok, displayName: "Grok", windows: [], events: [copy, other, differentModel])
+        let history = try JSONDecoder().decode(ActivityHeatmapHistory.self, from: Data(contentsOf: ledger.appendingPathComponent(ActivityHeatmapHistory.filename)))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let activity = history.activity(snapshots: [card], now: now, calendar: calendar)
+        expect(Set(activity.events.compactMap { activity.hosts[$0.id] }) == [.antigravity, .grok, .mistral], "Widget and dashboard carry all three hosts")
+        let displayedTokens = activity.events.compactMap(\.tokens).reduce(0, +)
+        expect(displayedTokens == 488, "Other models and uncovered intervals survive without repeating the overlapping native reading")
+        session["tokenUsage"] = ["inputTokens": 300, "cachedInputTokens": 250, "outputTokens": 25, "totalTokens": 325]
+        try write(["snapshot": ["session": session]], to: vibe.appendingPathComponent("generations/000002/projection-state.json"))
+        try write(["generation": "000002"], to: current)
+        archive = try await scanner.scan(accountRoots: roots, now: now)
+        let slices = archive.buckets.filter { $0.source == "mistral" }.sorted { $0.start < $1.start }
+        expect(slices.map(\.tokens.total) == [215, 110] && slices.last?.start == date("2026-12-02T01:15:00Z"),
+               "Only the measured increase appears at the next Vibe update")
+        expect(slices.map(\.runs) == [1, 0] && slices.map(\.requests) == [1, 0], "A Vibe update does not invent another run or call")
+        try write(["generation": "../outside"], to: current)
+        archive = try await scanner.scan(accountRoots: roots, now: now)
+        expect(archive.buckets.filter { $0.source == "mistral" }.map(\.tokens.total).sorted() == [110, 215] && archive.coverage.first { $0.source == "mistral" }?.unreadableFiles == 1,
+               "An incomplete generation retains the previous reading")
     }
 
     static func nativeCLILogs() async throws {

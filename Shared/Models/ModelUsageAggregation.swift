@@ -85,9 +85,9 @@ nonisolated enum ModelUsageAggregation {
         let (start, seconds) = bucketStart(call.timestamp, now: now)
         var row = ModelUsageRollup(source: call.source, model: call.model, start: start, seconds: seconds, inferred: call.inferred)
         row = result[row.id] ?? row
-        let weight = max(1, call.calls)
+        let weight = call.continuesRun ? 0 : max(1, call.calls)
         row.tokens.add(call.tokens); row.requests += weight
-        if call.calls == 0 { row.runs += 1 }
+        if call.calls == 0 && !call.continuesRun { row.runs += 1 }
         // A pass meets each model thousands of times; resolve it once (misses included).
         let rateModel = call.rateModel ?? call.model, key = "\(call.source)|\(rateModel)"
         let rate: ModelRate?

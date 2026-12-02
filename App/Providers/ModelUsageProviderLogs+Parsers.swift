@@ -13,8 +13,10 @@ import Foundation
 nonisolated enum GrokUsageParser {
     static func read(url: URL, fileID: String, emit: (ModelUsageCall) throws -> Void) throws -> Int {
         let times = ModelUsageTimestamps()
+        let directoryName = url.deletingLastPathComponent().lastPathComponent
+        let sessionID = UUID(uuidString: directoryName)?.uuidString ?? fileID
         return try JSONArrayObjectStream.read(url: url, key: "turns") { turn in
-            for call in calls(from: turn, fileID: fileID, times: times) { try emit(call) }
+            for call in calls(from: turn, fileID: sessionID, times: times) { try emit(call) }
         }
     }
 

@@ -10,12 +10,13 @@ import Foundation
 // MARK: - LocalModelUsageSource
 
 nonisolated enum LocalModelUsageSource: String, CaseIterable, Codable, Sendable {
-    case codex, claude, taskwraith, grok, gemini, kimi, mistral
+    case codex, claude, taskwraith, grok, gemini, kimi, mistral, antigravity
     var title: String {
         switch self {
         case .codex: return "Codex"
         case .claude: return "Claude Code"
         case .taskwraith: return "TaskWraith"
+        case .antigravity: return "Antigravity Desktop"
         case .grok: return "Grok CLI"
         case .gemini: return "Gemini CLI"
         case .kimi: return "Kimi CLI"

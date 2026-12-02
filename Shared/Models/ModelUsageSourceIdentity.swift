@@ -15,6 +15,7 @@ nonisolated enum ModelUsageSourceIdentity {
     static func host(_ source: String) -> ProviderID? {
         if let provider = hubProvider(source) { return hubHost(provider) }
         switch source {
+        case "antigravity": return .antigravity
         case "codex": return .openai
         case "claude": return .claude
         case "grok": return .grok
@@ -80,6 +81,7 @@ nonisolated enum ModelUsageSourceIdentity {
             return "Hub · \(name)"
         }
         switch source {
+        case "antigravity": return "Antigravity Desktop"
         case "codex": return "Codex local"
         case "claude": return "Claude Code local"
         case "grok": return "Grok CLI local"
@@ -98,7 +100,8 @@ nonisolated enum ModelUsageSourceIdentity {
         switch source {
         case "codex", "claude": return "\(files) logs · request deduplication · up to 366 days"
         case "taskwraith": return "\(files) files · private Codex and Kimi transcripts · other runs where no provider log reaches"
-        case "mistral": return "\(files) sessions · provider-reported session totals · up to 366 days"
+        case "antigravity": return "\(files) transcripts · timestamped model steps · up to 366 days"
+        case "mistral": return "\(files) sessions · initial totals at session start · later measured increases at update time"
         default: return "\(files) CLI logs · provider-reported tokens · up to 366 days"
         }
     }

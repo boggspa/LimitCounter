@@ -135,6 +135,21 @@ nonisolated final class ModelUsageLedger {
     }
 
 
+    /// During replaceFile the old rows are still available in its transaction.
+    /// Cumulative sources replay their dated contributions before adding a new delta.
+    func replayPreviousFile(_ emit: (ModelUsageCall) throws -> Void) throws {
+        let statement = try prepare("SELECT payload FROM temp.previous")
+        defer { sqlite3_finalize(statement) }
+        var status = sqlite3_step(statement)
+        while status == SQLITE_ROW {
+            guard let bytes = sqlite3_column_blob(statement, 0) else { throw error() }
+            let data = Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, 0)))
+            try emit(decoder.decode(ModelUsageCall.self, from: data))
+            status = sqlite3_step(statement)
+        }
+        guard status == SQLITE_DONE else { throw error() }
+    }
+
     /// The earliest instant any call changed since the last committed rollup, if one did.
     func changedFrom() throws -> Date? {
         try metaValue(Self.changedKey).flatMap(Int64.init).map { Date(timeIntervalSince1970: Double($0)) }

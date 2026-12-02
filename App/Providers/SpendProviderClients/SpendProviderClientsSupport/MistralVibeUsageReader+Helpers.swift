@@ -55,5 +55,5 @@ extension MistralVibeUsageReader {
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
         return calendar
     }
-    static let parseCacheProvider = "mistralVibeMeta"
+    static let parseCacheProvider = "mistralVibeMeta-v2"
 }

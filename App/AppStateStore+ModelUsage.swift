@@ -19,6 +19,7 @@ extension AppStateStore {
         case .codex: return .codexTelemetry
         case .claude: return .claude
         case .taskwraith: return nil
+        case .antigravity: return .antigravity
         case .grok: return .grok
         case .gemini: return .gemini
         case .kimi: return .kimi
@@ -83,6 +84,17 @@ extension AppStateStore {
                     }
                 }
             }
+            // The Gemini quota grant sometimes covers the whole .gemini directory.
+            // An antigravity-cli-only grant cannot read its desktop sibling.
+            let sharedGeminiRoots = (roots[.gemini] ?? []).filter { $0.lastPathComponent == ".gemini" }
+            roots[.antigravity, default: []].append(contentsOf: sharedGeminiRoots)
+            for folder in LocalActivityFolder.allCases {
+                if let url = folder.startAccess() {
+                    opened.append(url)
+                    roots[folder.source, default: []].append(url)
+                }
+            }
+            roots = roots.filter { !$0.value.isEmpty }
             // Provider Hub's own usage ledger, when the user has granted its folder.
             var hubFolder: URL?
             if let scoped = ProviderHubBookmarkStore.startAccess() {
@@ -90,7 +102,7 @@ extension AppStateStore {
                 hubFolder = scoped.url
             }
             guard !roots.isEmpty || hubFolder != nil else {
-                modelUsageStatus = "Connect Codex, Claude, Grok, Gemini, Kimi or Mistral Vibe folders in provider setup, or TaskWraith's data folder in Settings, to index model usage."
+                modelUsageStatus = "Connect a provider folder in setup, or choose a local activity folder in Settings to index token history."
                 return
             }
             do {

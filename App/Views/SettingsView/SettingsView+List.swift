@@ -201,6 +201,11 @@ extension SettingsView {
             // Providers themselves live in the setup sheet's rail. What
             // remains here is the one grant that belongs to no single
             // provider: four of them read it.
+            Section("Local Activity Folders") {
+                ForEach(LocalActivityFolder.allCases) { folder in
+                    LocalActivityFolderRow(folder: folder)
+                }
+            }
             Section("Shared Data Sources") {
                 AGBenchDataSourceRow()
                     .listRowBackground(Color.white.opacity(0.03))

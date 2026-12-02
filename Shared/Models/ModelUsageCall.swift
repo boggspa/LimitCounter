@@ -21,13 +21,15 @@ nonisolated struct ModelUsageCall: Sendable {
     var calls = 1
     /// Counts are a local estimate (for example characters ÷ 4), not provider-reported.
     var inferred = false
+    /// An observed increase of a session already counted as one run.
+    var continuesRun = false
 }
 
 
 // MARK: - ModelUsageCall
 
 nonisolated extension ModelUsageCall: Codable {
-    private enum CodingKeys: String, CodingKey { case id, source, timestamp, model, tokens, rateModel, calls, inferred }
+    private enum CodingKeys: String, CodingKey { case id, source, timestamp, model, tokens, rateModel, calls, inferred, continuesRun }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -36,7 +38,8 @@ nonisolated extension ModelUsageCall: Codable {
             tokens: try values.decode(ModelTokenCounts.self, forKey: .tokens),
             rateModel: try values.decodeIfPresent(String.self, forKey: .rateModel),
             calls: try values.decodeIfPresent(Int.self, forKey: .calls) ?? 1,
-            inferred: try values.decodeIfPresent(Bool.self, forKey: .inferred) ?? false)
+            inferred: try values.decodeIfPresent(Bool.self, forKey: .inferred) ?? false,
+            continuesRun: try values.decodeIfPresent(Bool.self, forKey: .continuesRun) ?? false)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -46,6 +49,7 @@ nonisolated extension ModelUsageCall: Codable {
         try values.encode(tokens, forKey: .tokens)
         try values.encodeIfPresent(rateModel, forKey: .rateModel)
         if calls != 1 { try values.encode(calls, forKey: .calls) }
+        if continuesRun { try values.encode(true, forKey: .continuesRun) }
         if inferred { try values.encode(inferred, forKey: .inferred) }
     }
 }

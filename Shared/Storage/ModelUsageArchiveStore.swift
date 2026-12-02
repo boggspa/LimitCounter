@@ -33,6 +33,12 @@ nonisolated enum ModelUsageArchiveStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try encoder.encode(archive).write(to: directory.appendingPathComponent("rollups-v2.json"), options: .atomic)
+        try writeHeatmap(archive, to: directory)
+    }
+
+    static func writeHeatmap(_ archive: ModelUsageArchive, to directory: URL) throws {
+        let history = archive.heatmapHistory(now: archive.generatedAt)
+        try JSONEncoder().encode(history).write(to: directory.appendingPathComponent(ActivityHeatmapHistory.filename), options: .atomic)
     }
 }
 

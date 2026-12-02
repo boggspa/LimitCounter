@@ -61,7 +61,11 @@ extension LLMActivityHeatmapView {
             ForEach(0..<columns, id: \.self) { col in
                 VStack(spacing: 2) {
                     ForEach(0..<rows, id: \.self) { row in
-                        heatmapCell(events: eventsFor(column: col, row: row))
+                        let events = eventsFor(column: col, row: row)
+                        let description = cellDescription(events, day: dateFor(column: col), hour: row * 2)
+                        heatmapCell(events: events)
+                            .help(description)
+                            .accessibilityLabel(description)
                     }
 
                     if col % 5 == 0 || col == columns - 1 {
@@ -88,6 +92,15 @@ extension LLMActivityHeatmapView {
                 RoundedRectangle(cornerRadius: 1.5, style: .continuous)
                     .stroke(Color.white.opacity(0.03), lineWidth: 0.3)
             )
+    }
+    func cellDescription(_ events: [UsageEvent], day: Date, hour: Int) -> String {
+        let interval = String(format: "%02d:00–%02d:00", hour, hour + 2)
+        let totals = Dictionary(grouping: events, by: { eventToProvider[$0.id] }).compactMap { host, events -> String? in
+            guard let host else { return nil }
+            let total = events.compactMap(\.tokens).reduce(0, +)
+            return total > 0 ? "\(host.displayName) \(total.compactString) tokens" : "\(host.displayName) activity"
+        }.sorted()
+        return ([day.formatted(date: .abbreviated, time: .omitted), interval] + (totals.isEmpty ? ["No activity"] : totals)).joined(separator: " · ")
     }
     func intensityForEvents(_ events: [UsageEvent]) -> Double {
         guard !events.isEmpty else { return 0.04 }

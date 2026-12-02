@@ -67,6 +67,7 @@ extension MistralVibeUsageReader {
         /// skips the session.
         let usable: Bool
         let timestamp: Date?
+        let startedAt: Date?
         let activeModel: String?
         let sessionPromptTokens: Double?
         let sessionCompletionTokens: Double?
@@ -74,6 +75,7 @@ extension MistralVibeUsageReader {
         enum CodingKeys: String, CodingKey {
             case usable = "u"
             case timestamp = "t"
+            case startedAt = "s"
             case activeModel = "m"
             case sessionPromptTokens = "p"
             case sessionCompletionTokens = "c"
@@ -94,6 +96,7 @@ extension MistralVibeUsageReader {
             self.init(
                 usable: true,
                 timestamp: ProviderDateParser.parse(meta.endTime) ?? ProviderDateParser.parse(meta.startTime),
+                startedAt: ProviderDateParser.parse(meta.startTime),
                 activeModel: meta.config?.activeModel?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
                 sessionPromptTokens: stats.sessionPromptTokens,
                 sessionCompletionTokens: stats.sessionCompletionTokens
@@ -103,12 +106,14 @@ extension MistralVibeUsageReader {
         init(
             usable: Bool,
             timestamp: Date?,
+            startedAt: Date? = nil,
             activeModel: String?,
             sessionPromptTokens: Double?,
             sessionCompletionTokens: Double?
         ) {
             self.usable = usable
             self.timestamp = timestamp
+            self.startedAt = startedAt
             self.activeModel = activeModel
             self.sessionPromptTokens = sessionPromptTokens
             self.sessionCompletionTokens = sessionCompletionTokens

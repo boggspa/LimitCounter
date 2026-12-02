@@ -48,6 +48,32 @@ nonisolated struct ModelUsageArchive: Codable, Equatable, Sendable {
             && stableCoverage(coverage) == stableCoverage(other.coverage)
     }
 
+    /// Fifteen-minute vendor totals keep the widget independent of the full request archive.
+    func heatmapHistory(now: Date) -> ActivityHeatmapHistory {
+        struct Key: Hashable {
+            let host: ProviderID
+            let modelGroup: String
+            let slot: Int
+            let coverage: ActivityHeatmapHistory.Coverage
+        }
+        let cutoff = now.addingTimeInterval(-31 * 86400)
+        var slots: [Key: ActivityHeatmapHistory.Slot] = [:]
+        for row in buckets where row.start >= cutoff && row.start <= now && row.tokens.total > 0 {
+            guard let host = ModelUsageSourceIdentity.host(row.source) else { continue }
+            let coverage: ActivityHeatmapHistory.Coverage
+            if ModelUsageSourceIdentity.replacedSnapshotHost(row.source) != nil { coverage = .provider }
+            else if ModelUsageSourceIdentity.isHub(row.source) { coverage = .additional }
+            else if ["antigravity", "grok", "mistral"].contains(row.source) { coverage = .interval }
+            else { continue }
+            let slot = Int(floor(row.start.timeIntervalSince1970 / 900))
+            let modelGroup = coverage == .interval ? row.model : ModelUsageDisplayIdentity.provider(model: row.model, source: host.rawValue)
+            let key = Key(host: host, modelGroup: modelGroup, slot: slot, coverage: coverage)
+            slots[key, default: .init(host: host, model: row.model,
+                start: Date(timeIntervalSince1970: Double(slot) * 900), tokens: 0, coverage: coverage)].tokens += row.tokens.total
+        }
+        return ActivityHeatmapHistory(slots: Array(slots.values))
+    }
+
     func selected(source: String, now: Date, window: ModelUsageWindow) -> [ModelUsageRollup] {
         // Include a boundary bucket as a whole; the UI discloses five-minute precision.
         let cutoff = now.addingTimeInterval(-window.seconds)

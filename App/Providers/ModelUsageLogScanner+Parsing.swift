@@ -20,7 +20,9 @@ extension ModelUsageLogScanner {
         case .grok: return try GrokUsageParser.read(url: url, fileID: fileID, emit: emit)
         case .gemini: return try GeminiChatParser.read(url: url, fileID: fileID, emit: emit)
         case .kimi: return try KimiWireParser.read(url: url, fileID: fileID, emit: emit)
-        case .mistral: return try MistralVibeSessionParser.read(url: url, fileID: fileID, emit: emit)
+        case .antigravity: return try AntigravityTranscriptParser.read(url: url, emit: emit)
+        case .mistral:
+            return try MistralVibeSessionParser.read(url: url, fileID: fileID, emit: emit)
         }
     }
     static func monthKey(_ date: Date) -> String {

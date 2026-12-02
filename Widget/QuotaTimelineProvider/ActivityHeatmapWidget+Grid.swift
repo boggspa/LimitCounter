@@ -15,7 +15,7 @@ struct ActivityHeatmapGrid: View {
     private let providerByEventID: [UUID: ProviderID]
 
     init(
-        snapshots: [QuotaSnapshot],
+        events: [UsageEvent], hosts: [UUID: ProviderID],
         columns: Int,
         rows: Int,
         cellSpacing: CGFloat = 2
@@ -29,23 +29,8 @@ struct ActivityHeatmapGrid: View {
         self.referenceDayStart = referenceDayStart
 
         let cutoff = calendar.date(byAdding: .day, value: -(columns - 1), to: referenceDayStart) ?? referenceDayStart
-        var seen = Set<UUID>()
-        var events: [UsageEvent] = []
-        var providerByEventID: [UUID: ProviderID] = [:]
-
-        for snapshot in snapshots {
-            let providerID = snapshot.providerID == .codexTelemetry ? ProviderID.openai : snapshot.providerID
-
-            for event in snapshot.events where event.timestamp >= cutoff {
-                providerByEventID[event.id] = providerID
-                if seen.insert(event.id).inserted {
-                    events.append(event)
-                }
-            }
-        }
-
-        self.providerByEventID = providerByEventID
-        self.bucketMap = Dictionary(grouping: events) { event in
+        self.providerByEventID = hosts
+        self.bucketMap = Dictionary(grouping: events.filter { $0.timestamp >= cutoff }) { event in
             Self.bucketKey(for: event.timestamp, rows: rows, calendar: calendar)
         }
     }

@@ -135,7 +135,7 @@ enum ProviderHubUsageReader {
     /// The local log source that records a provider's CLI calls, if this app reads one.
     static func transcriptSource(for provider: String) -> String? {
         switch provider {
-        case "codex", "claude", "gemini", "grok", "kimi", "mistral": return provider
+        case "codex", "claude", "gemini", "grok", "kimi", "mistral", "antigravity": return provider
         default: return nil
         }
     }

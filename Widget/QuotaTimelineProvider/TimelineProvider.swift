@@ -9,6 +9,20 @@ public struct QuotaTimelineProvider: TimelineProvider {
     private let store = QuotaSnapshotStore.shared
     private let appGroupID = "group.com.chrisizatt.LLMUsageCounter"
 
+    private let includesActivityHistory: Bool
+
+    public init(includesActivityHistory: Bool = false) {
+        self.includesActivityHistory = includesActivityHistory
+    }
+
+    private func activityHistory(preview: Bool) -> ActivityHeatmapHistory? {
+        guard includesActivityHistory, !preview else { return nil }
+        var history = ActivityHeatmapHistory.loadForWidget()
+        let hidden = Set((UserDefaults(suiteName: appGroupID) ?? .standard).stringArray(forKey: "hiddenProviderIDs") ?? [])
+        history.slots.removeAll { hidden.contains($0.host.rawValue) }
+        return history
+    }
+
     public func placeholder(in context: Context) -> QuotaWidgetEntry {
         .placeholder
     }
@@ -16,14 +30,14 @@ public struct QuotaTimelineProvider: TimelineProvider {
     public func getSnapshot(in context: Context, completion: @escaping (QuotaWidgetEntry) -> Void) {
         let rawSnapshots = context.isPreview ? MockData.allSnapshots : store.loadSnapshots()
         let snapshots = widgetSnapshots(from: rawSnapshots, at: .now)
-        completion(QuotaWidgetEntry(date: .now, snapshots: snapshots, allSnapshots: rawSnapshots))
+        completion(QuotaWidgetEntry(date: .now, snapshots: snapshots, allSnapshots: rawSnapshots, heatmapHistory: activityHistory(preview: context.isPreview)))
     }
 
     public func getTimeline(in context: Context, completion: @escaping (Timeline<QuotaWidgetEntry>) -> Void) {
         let now = Date()
         let rawSnapshots = store.loadSnapshots()
         let snapshots = widgetSnapshots(from: rawSnapshots, at: now)
-        let entry = QuotaWidgetEntry(date: now, snapshots: snapshots, allSnapshots: rawSnapshots)
+        let entry = QuotaWidgetEntry(date: now, snapshots: snapshots, allSnapshots: rawSnapshots, heatmapHistory: activityHistory(preview: context.isPreview))
 
         // Refresh policy: at the next reset date, or at the user-requested widget cadence.
         let nextReset = snapshots

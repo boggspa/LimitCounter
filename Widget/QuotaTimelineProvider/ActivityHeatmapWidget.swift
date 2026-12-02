@@ -8,8 +8,12 @@ public struct ActivityHeatmapWidgetEntryView: View {
     @Environment(\.widgetFamily) private var family
     let entry: QuotaWidgetEntry
 
+    private let events: [UsageEvent]
+    private let hosts: [UUID: ProviderID]
+
     public init(entry: QuotaWidgetEntry) {
         self.entry = entry
+        (events, hosts) = (entry.heatmapHistory ?? ActivityHeatmapHistory()).activity(snapshots: entry.snapshots, now: entry.date)
     }
 
     public var body: some View {
@@ -41,7 +45,7 @@ public struct ActivityHeatmapWidgetEntryView: View {
             systemHeader(columns: columns, showsSubtitle: showsSubtitle)
 
             ActivityHeatmapGrid(
-                snapshots: entry.snapshots,
+                events: events, hosts: hosts,
                 columns: columns,
                 rows: rows
             )
@@ -119,7 +123,7 @@ public struct ActivityHeatmapWidgetEntryView: View {
             }
 
             ActivityHeatmapGrid(
-                snapshots: entry.snapshots,
+                events: events, hosts: hosts,
                 columns: 12,
                 rows: 4,
                 cellSpacing: 1
@@ -136,16 +140,9 @@ public struct ActivityHeatmapWidgetEntryView: View {
     }
     #endif
 
-    private var dedupedEvents: [UsageEvent] {
-        var seen = Set<UUID>()
-        return entry.snapshots
-            .flatMap(\.events)
-            .filter { seen.insert($0.id).inserted }
-    }
-
     private var todayEvents: [UsageEvent] {
         let startOfToday = Calendar.current.startOfDay(for: Date())
-        return dedupedEvents.filter { $0.timestamp >= startOfToday }
+        return events.filter { $0.timestamp >= startOfToday }
     }
 
     private var todayTokens: Double {
@@ -189,7 +186,7 @@ public struct AIUsageHeatmapWidget: Widget {
     public init() {}
 
     public var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind, provider: QuotaTimelineProvider()) { entry in
+        StaticConfiguration(kind: Self.kind, provider: QuotaTimelineProvider(includesActivityHistory: true)) { entry in
             ActivityHeatmapWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("Limit Counter - Activity")

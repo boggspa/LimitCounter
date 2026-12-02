@@ -5,9 +5,13 @@ import CryptoKit
 /// grant may supply roots; this type never discovers home folders or reads credentials.
 actor ModelUsageLogScanner {
     static let shared = ModelUsageLogScanner()
-    /// Bump a source's version when its parser changes; its files are then re-read.
     /// Bump a source's version when its parser's output changes, so cached files re-parse.
-    static func parserVersion(_ source: LocalModelUsageSource) -> Int { source == .taskwraith ? 2 : 1 }
+    static func parserVersion(_ source: LocalModelUsageSource) -> Int {
+        switch source {
+        case .taskwraith, .mistral, .grok: return 2
+        default: return 1
+        }
+    }
     private let directory: URL
     /// Ledger rollup passes, whole or from a changed day; unchanged refreshes must not add to it.
     private(set) var rollupPasses = 0
@@ -41,7 +45,10 @@ actor ModelUsageLogScanner {
             files.sort { $0.1 > $1.1 }
             for (index, file) in files.enumerated() {
                 try Task.checkCancellation()
-                let key = ModelUsageLogParser.hash(file.0.standardizedFileURL.path)
+                let unifiedVibe = source == .mistral && file.0.lastPathComponent != "meta.json"
+                // Two grants or two retained generations of one unified session share a counter.
+                let identity = unifiedVibe ? "vibe-unified|" + file.0.deletingLastPathComponent().lastPathComponent : file.0.standardizedFileURL.path
+                let key = ModelUsageLogParser.hash(identity)
                 let version = Self.parserVersion(source)
                 if try ledger.isCurrent(source: source.rawValue, file: key, modified: file.1, bytes: file.2, version: version) { continue }
                 if Date().timeIntervalSince(reported) >= 2 {
@@ -50,7 +57,12 @@ actor ModelUsageLogScanner {
                 }
                 do {
                     try ledger.replaceFile(source: source.rawValue, file: key, modified: file.1, bytes: file.2, version: version) { emit in
-                        let malformed = try Self.parse(file.0, source: source, fileID: key, emit: emit)
+                        let malformed: Int
+                        if unifiedVibe {
+                            malformed = try VibeDesktopUsageParser.read(url: file.0, ledger: ledger, fileID: key, emit: emit)
+                        } else {
+                            malformed = try Self.parse(file.0, source: source, fileID: key, emit: emit)
+                        }
                         let after = try file.0.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
                         // A growing log is safely retried; do not cache a partial version as complete.
                         guard after.fileSize == file.2, after.contentModificationDate == file.1 else { throw ModelUsageError.incompleteFile }
@@ -87,7 +99,13 @@ actor ModelUsageLogScanner {
         if let saved, saved[1] == generation {
             var archive = previousArchive
             archive.coverage = Self.dated(coverage, buckets: archive.buckets)
-            if archive.hasSameContent(as: previousArchive) { return previousArchive }
+            if archive.hasSameContent(as: previousArchive) {
+                // Existing installations can have a current archive from before widget history existed.
+                if !FileManager.default.fileExists(atPath: directory.appendingPathComponent(ActivityHeatmapHistory.filename).path) {
+                    try ModelUsageArchiveStore.writeHeatmap(previousArchive, to: directory)
+                }
+                return previousArchive
+            }
             archive.generatedAt = now
             try ModelUsageArchiveStore.save(archive, to: directory)
             try ledger.setMetaValue([rules, generation, saved[2], Self.stamp(archive)].joined(separator: "\n"), for: Self.rollupStateKey)
@@ -162,7 +180,7 @@ actor ModelUsageLogScanner {
             // Provider setup may have granted `~/.grok`, its `bin`/`downloads`, or the binary.
             var folder = isFile ? root.deletingLastPathComponent() : root
             if ["bin", "downloads"].contains(folder.lastPathComponent) { folder.deleteLastPathComponent() }
-            folders = [folder.appendingPathComponent("sessions")]
+            folders = [folder.lastPathComponent == "sessions" ? folder : folder.appendingPathComponent("sessions")]
             accepts = { $0.lastPathComponent == "usage.json" }
         case .gemini:
             // Chats sit in `tmp/<project>/chats/`, subagent chats one folder deeper.
@@ -175,13 +193,8 @@ actor ModelUsageLogScanner {
             if folder.lastPathComponent == "credentials" { folder.deleteLastPathComponent() }
             folders = [folder.appendingPathComponent("sessions")]
             accepts = { $0.lastPathComponent == "wire.jsonl" }
-        case .mistral:
-            // The Vibe grant may be `~/.vibe`, its `logs` or `logs/session`, or one `meta.json`.
-            var folder = isFile ? root.deletingLastPathComponent().deletingLastPathComponent() : root
-            if folder.lastPathComponent == "logs" { folder.appendPathComponent("session") }
-            else if folder.lastPathComponent != "session" { folder.appendPathComponent("logs/session") }
-            folders = [folder]
-            accepts = { $0.lastPathComponent == "meta.json" }
+        case .mistral, .antigravity:
+            return DesktopUsageLogs.files(source: source, root: root, failed: &failed).compactMap(entry)
         }
         var unreadable = 0
         defer { failed += unreadable }

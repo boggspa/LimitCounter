@@ -14,57 +14,13 @@ public struct LLMActivityHeatmapView: View {
     }
 
     init(snapshots: [QuotaSnapshot], modelUsage: ModelUsageArchive?) {
-        // 1. Extract all events once, dropping duplicates. See
-        // `UsageEventDeduplicator` for the two duplication modes this covers.
-        var events = UsageEventDeduplicator.flatten(snapshots)
-
-        // 2. Create a fast lookup for event -> provider
-        var providerMap: [UUID: ProviderID] = [:]
-        for snapshot in snapshots {
-            for event in snapshot.events {
-                // Coalesce telemetry
-                providerMap[event.id] = (snapshot.providerID == .codexTelemetry ? .openai : snapshot.providerID)
-            }
-        }
-        // Prefer model-aware ledger rows once available. This replaces the host's
-        // total-only event copy instead of adding a second view of the same calls.
-        // Other ledger sources (TaskWraith runs, provider CLIs) already reach this map
-        // through their cards' events, so they are never added a second time.
-        let cutoff = Date().addingTimeInterval(-31 * 86400)
-        let rollups = modelUsage?.buckets.filter { row in
-            row.start >= cutoff && row.start <= Date()
-                && (ModelUsageSourceIdentity.replacedSnapshotHost(row.source) != nil || ModelUsageSourceIdentity.isHub(row.source))
-        } ?? []
-        // Only the ledger sources that stand in for a card's own events replace them.
-        // Provider Hub's rows add to the grid instead: they record requests no card knows.
-        let hosts = Set(rollups.compactMap { ModelUsageSourceIdentity.replacedSnapshotHost($0.source) })
-        events.removeAll { event in
-            guard let host = providerMap[event.id] else { return false }
-            return hosts.contains(host)
-        }
-        // Ledger rows are five-minute buckets per model, tens of thousands a month, and this
-        // runs on every dashboard redraw. Cells need only tokens per host and routed vendor,
-        // so rows merge per 15-minute slot: every zone offset and 2-hour row boundary falls
-        // on one, so no row changes cell.
-        var merged: [String: (host: ProviderID, start: Date, model: String, tokens: Double)] = [:]
-        for row in rollups {
-            guard let host = ModelUsageSourceIdentity.replacedSnapshotHost(row.source)
-                    ?? (ModelUsageSourceIdentity.isHub(row.source) ? ModelUsageSourceIdentity.host(row.source) : nil) else { continue }
-            let slot = floor(row.start.timeIntervalSince1970 / 900) * 900
-            let key = "\(host.rawValue)|\(ModelUsageDisplayIdentity.provider(model: row.model, source: host.rawValue))|\(slot)"
-            var value = merged[key] ?? (host, Date(timeIntervalSince1970: slot), row.model, 0)
-            value.tokens += row.tokens.total
-            merged[key] = value
-        }
-        for value in merged.values {
-            let event = UsageEvent(timestamp: value.start, tokens: value.tokens, model: value.model, type: .bucket)
-            providerMap[event.id] = value.host
-            events.append(event)
-        }
+        let now = Date()
+        let history = modelUsage?.heatmapHistory(now: now) ?? ActivityHeatmapHistory()
+        let (events, hosts) = history.activity(snapshots: snapshots, now: now)
         self.allEvents = events
-        self.eventToProvider = providerMap
+        self.eventToProvider = hosts
 
-        // 3. Pre-bucket the events by local day + 2-hour row, resolving each 15-minute
+        // Pre-bucket the events by local day + 2-hour row, resolving each 15-minute
         // slot's calendar position once.
         let calendar = Calendar.current
         var keys: [Int: HeatmapBucketKey] = [:]

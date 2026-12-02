@@ -100,7 +100,7 @@ enum MistralVibeUsageReader {
             costObservations.append(.init(timestamp: timestamp, costUSD: cost))
             events.append(
                 UsageEvent(
-                    timestamp: timestamp,
+                    timestamp: meta.startedAt ?? timestamp,
                     tokens: input + output > 0 ? input + output : nil,
                     model: model,
                     type: .telemetry
