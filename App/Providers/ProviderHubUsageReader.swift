@@ -96,40 +96,46 @@ enum ProviderHubUsageReader {
     static func uniqueRows(_ rows: [ProviderHubUsageRow],
                             existing: [(source: String, at: Date, output: Double, total: Double)]) -> [ProviderHubUsageRow] {
         guard !rows.isEmpty else { return [] }
-        var candidates: [Int: [Int]] = [:]
-        for (index, row) in rows.enumerated() {
-            guard let source = transcriptSource(for: row.provider) else { continue }
-            var found: [Int] = []
-            for (callIndex, call) in existing.enumerated() where call.source == source {
-                guard abs(call.at.timeIntervalSince(row.timestamp)) <= matchWindow else { continue }
-                guard abs(call.output - row.tokens.output) <= max(1, row.tokens.output * 0.01) else { continue }
-                guard abs(call.total - row.tokens.total) <= max(16, row.tokens.total * 0.01) else { continue }
-                found.append(callIndex)
-            }
-            candidates[index] = found
+        struct Slot: Hashable {
+            let source: String
+            let time: Double
         }
-        // One transcript call matches one row: the closest row takes it.
+
+        let sources = Set(rows.compactMap { transcriptSource(for: $0.provider) })
+        var bySlot: [Slot: [Int]] = [:]
+        for (index, call) in existing.enumerated() where sources.contains(call.source) {
+            let time = floor(call.at.timeIntervalSince1970 / matchWindow)
+            bySlot[Slot(source: call.source, time: time), default: []].append(index)
+        }
+
         var taken = Set<Int>()
-        var keep: [Int] = []
-        for index in rows.indices {
-            guard let found = candidates[index], !found.isEmpty else {
-                keep.append(index)
-                continue
-            }
-            let best = found
-                .filter { !taken.contains($0) }
-                .min { left, right in
-                    let leftDistance = abs(existing[left].at.timeIntervalSince(rows[index].timestamp))
-                    let rightDistance = abs(existing[right].at.timeIntervalSince(rows[index].timestamp))
-                    return leftDistance < rightDistance
+        return rows.filter { row in
+            guard let source = transcriptSource(for: row.provider) else { return true }
+            let time = floor(row.timestamp.timeIntervalSince1970 / matchWindow)
+            let outputTolerance = max(1, row.tokens.output * 0.01)
+            let totalTolerance = max(16, row.tokens.total * 0.01)
+            var bestIndex = Int.max
+            var bestDistance = TimeInterval.infinity
+            // Every match within 120 seconds lies in this slot or a neighbour.
+            // Keep the original input order as the tie-breaker across slots.
+            for neighbour in [time - 1, time, time + 1] {
+                guard let candidates = bySlot[Slot(source: source, time: neighbour)] else { continue }
+                for index in candidates where !taken.contains(index) {
+                    let call = existing[index]
+                    let distance = abs(call.at.timeIntervalSince(row.timestamp))
+                    guard distance <= matchWindow,
+                          abs(call.output - row.tokens.output) <= outputTolerance,
+                          abs(call.total - row.tokens.total) <= totalTolerance else { continue }
+                    if distance < bestDistance || (distance == bestDistance && index < bestIndex) {
+                        bestDistance = distance
+                        bestIndex = index
+                    }
                 }
-            if let best {
-                taken.insert(best)
-                continue
             }
-            keep.append(index)
+            guard bestIndex != Int.max else { return true }
+            taken.insert(bestIndex)
+            return false
         }
-        return keep.map { rows[$0] }
     }
 
     /// The local log source that records a provider's CLI calls, if this app reads one.

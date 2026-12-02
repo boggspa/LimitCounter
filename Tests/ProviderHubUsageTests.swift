@@ -77,6 +77,20 @@ private struct ProviderHubUsageTests {
         let keptRepeated = ProviderHubUsageReader.uniqueRows(repeated, existing: existing)
         try expectEqual(keptRepeated.count, 1, "One transcript call matches one row")
 
+        let boundary = Date(timeIntervalSince1970: 1_700_000_040)
+        let calls = [(source: "claude", at: boundary.addingTimeInterval(60), output: 50.0, total: 150.0),
+                     (source: "claude", at: boundary.addingTimeInterval(-60), output: 50.0, total: 150.0)]
+        var pair = repeated
+        pair[0].timestamp = boundary
+        pair[1].timestamp = boundary.addingTimeInterval(180)
+        try expectEqual(ProviderHubUsageReader.uniqueRows(pair, existing: calls).map(\.requestID), ["r5"],
+                        "Equal-distance candidates in different slots keep the original input tie-break")
+        try expect(ProviderHubUsageReader.uniqueRows([pair[1]], existing: calls).isEmpty,
+                   "A call exactly 120 seconds away is still eligible")
+        pair[1].timestamp.addTimeInterval(0.001)
+        try expectEqual(ProviderHubUsageReader.uniqueRows([pair[1]], existing: calls).count, 1,
+                        "A call just outside the matching window is kept")
+
         // Rows are read from Hub's monthly files, and the folder is found by name.
         let line = """
         {"schema":1,"request_id":"abc","time":"2026-11-08T01:00:00.250Z","route":"codex/gpt-6.1-sol",\
