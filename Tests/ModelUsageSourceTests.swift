@@ -346,7 +346,10 @@ struct ModelUsageSourceTests {
         let history = try JSONDecoder().decode(ActivityHeatmapHistory.self, from: Data(contentsOf: ledger.appendingPathComponent(ActivityHeatmapHistory.filename)))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
-        let activity = history.activity(snapshots: [card], now: now, calendar: calendar)
+        let vibeEvent = UsageEvent(timestamp: now, tokens: 215, model: "mistral-test", type: .telemetry,
+                                   sessionStart: date("2026-12-01T01:15:00Z"))
+        let vibeCard = QuotaSnapshot(providerID: .mistral, displayName: "Mistral", windows: [], events: [vibeEvent])
+        let activity = history.activity(snapshots: [card, vibeCard], now: now, calendar: calendar)
         expect(Set(activity.events.compactMap { activity.hosts[$0.id] }) == [.antigravity, .grok, .mistral], "Widget and dashboard carry all three hosts")
         let displayedTokens = activity.events.compactMap(\.tokens).reduce(0, +)
         expect(displayedTokens == 488, "Other models and uncovered intervals survive without repeating the overlapping native reading")

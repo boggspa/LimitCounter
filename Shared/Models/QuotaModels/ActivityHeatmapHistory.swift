@@ -55,7 +55,7 @@ nonisolated struct ActivityHeatmapHistory: Codable {
             guard event.timestamp >= cutoff, event.timestamp <= now, let host = hosts[event.id] else { return false }
             if coveredHosts.contains(host) { return false }
             let model = event.model?.lowercased() == host.rawValue ? nil : event.model
-            return (event.tokens ?? 0) <= 0 || !coveredIntervals.contains(Interval(host, event.timestamp, model))
+            return (event.tokens ?? 0) <= 0 || !coveredIntervals.contains(Interval(host, event.sessionStart ?? event.timestamp, model))
         }
         for slot in recent {
             let event = UsageEvent(timestamp: slot.start, tokens: slot.tokens, model: slot.model, type: .bucket)

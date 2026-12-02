@@ -12,6 +12,8 @@ import UIKit
 public struct UsageEvent: Codable, Identifiable, Equatable, Hashable {
     public let id: UUID
     public let timestamp: Date
+    /// A session total can be reported at completion while its ledger row is dated at the start.
+    public let sessionStart: Date?
     public let tokens: Double?
     public let model: String?
     public let type: EventType
@@ -28,10 +30,12 @@ public struct UsageEvent: Codable, Identifiable, Equatable, Hashable {
         timestamp: Date,
         tokens: Double? = nil,
         model: String? = nil,
-        type: EventType = .message
+        type: EventType = .message,
+        sessionStart: Date? = nil
     ) {
         self.id = id
         self.timestamp = timestamp
+        self.sessionStart = sessionStart
         self.tokens = tokens
         self.model = model
         self.type = type
