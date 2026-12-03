@@ -1125,6 +1125,32 @@ private func testMistralWebParserReturnsPartialResultWhenVibeMissing() throws {
     try expect(result.vibeSpent == nil, "vibe spent must stay nil on partial page")
 }
 
+private func testMistralWebParserReadsIncludedVibeUsage() throws {
+    let now = date("2026-12-03T14:28:00Z")
+    let html = """
+    <h3>INCLUDED MONTHLY ALLOWANCE</h3>
+    <h4>Included API usage</h4>
+    <p>Included allowance for API usage.</p>
+    <div>€4.96 €25.5</div>
+    <p>Resets in 28 days</p>
+    <h4>Included Vibe usage</h4>
+    <p>Included allowance for Vibe.</p>
+    <div>€0.32 €255</div>
+    <p>Resets in 28 days</p>
+    <h3>PAY-AS-YOU-GO &amp; SPENDING LIMIT</h3>
+    """
+    let result = MistralWebSubscriptionClient.parse(html: html, now: now)
+    try expectClose(result?.apiSpent ?? -1, 4.96, "API spend alongside Included Vibe usage")
+    try expectClose(result?.apiAllowance ?? -1, 25.5, "included API allowance")
+    try expectClose(result?.vibeSpent ?? -1, 0.32, "spend under Included Vibe usage")
+    try expectClose(result?.vibeAllowance ?? -1, 255, "included Vibe allowance")
+
+    let noAPIAmounts = html.replacingOccurrences(of: "<div>€4.96 €25.5</div>", with: "")
+    let vibeOnly = MistralWebSubscriptionClient.parse(html: noAPIAmounts, now: now)
+    try expectClose(vibeOnly?.vibeSpent ?? -1, 0.32, "Vibe spend when API amounts are missing")
+    try expect(vibeOnly?.apiSpent == nil, "the Vibe heading ends the API meter block")
+}
+
 private func testMistralWebParserReadsRenamedVibeAndStudioMeter() throws {
     let now = date("2026-11-24T11:00:00Z")
     let html = """
@@ -4351,6 +4377,7 @@ private enum AdditionalProviderUsageTestRunner {
         try testMistralWebParserReadsFlightPayloadOnlyPage()
         try testMistralWebParserRejectsSignedOutPage()
         try testMistralWebParserReturnsPartialResultWhenVibeMissing()
+        try testMistralWebParserReadsIncludedVibeUsage()
         try testMistralWebParserReadsRenamedVibeAndStudioMeter()
         try testMistralWebParserReadsVibeAndStudioFromFlightPayload()
         try testMistralAssemblyKeepsVibeAnchorWhenWebParseIsPartial()

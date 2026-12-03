@@ -24,10 +24,10 @@ extension MistralWebSubscriptionClient {
         "estimated total",
         "current plan"
     ]
-    /// Headings of the Vibe meter, newest first. Mistral renamed "Included
-    /// Vibe Code usage" to "Vibe & Studio" in November 2026; the old heading
-    /// stays so a page still serving it keeps parsing.
+    /// Heading variants from Mistral's subscription page. Keep earlier labels
+    /// so accounts still serving them continue to parse.
     static let vibeMeterLabels = [
+        "Included Vibe usage",
         "Vibe & Studio usage",
         "Vibe & Studio",
         "Vibe and Studio",
