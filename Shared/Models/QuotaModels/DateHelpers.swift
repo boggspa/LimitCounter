@@ -80,11 +80,11 @@ public func formattedMetricValue(
     case "requests", "req":
         return "\(value.compactString) reqs"
     case "usd", "$":
-        return "$\(adaptiveCurrencyNumber(value, maximumFractionDigits: maximumFractionDigits))"
+        return signedCurrency("$", value, maximumFractionDigits: maximumFractionDigits)
     case "gbp", "£":
-        return "£\(adaptiveCurrencyNumber(value, maximumFractionDigits: maximumFractionDigits))"
+        return signedCurrency("£", value, maximumFractionDigits: maximumFractionDigits)
     case "eur", "€":
-        return "€\(adaptiveCurrencyNumber(value, maximumFractionDigits: maximumFractionDigits))"
+        return signedCurrency("€", value, maximumFractionDigits: maximumFractionDigits)
     case "msg", "msgs":
         return "\(value.compactString) msgs"
     case "hrs":
@@ -99,6 +99,14 @@ public func formattedMetricValue(
         }
         return "\(value.compactString) \(unit)"
     }
+}
+
+/// "-$0.82", not "$-0.82": the sign leads the symbol.
+private func signedCurrency(_ symbol: String, _ value: Double, maximumFractionDigits: Int) -> String {
+    let digits = adaptiveCurrencyNumber(abs(value), maximumFractionDigits: maximumFractionDigits)
+    // A value that rounds to zero keeps no sign ("$0.00", not "-$0.00").
+    let isNegative = value < 0 && digits.contains { $0 != "0" && $0 != "." }
+    return (isNegative ? "-" : "") + symbol + digits
 }
 
 private func adaptiveCurrencyNumber(

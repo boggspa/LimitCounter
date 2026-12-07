@@ -49,12 +49,20 @@ extension DevinLocalStateReader {
         WHERE key LIKE '%reactSettings.cachedPlanInfoData:user-%'
         ORDER BY LENGTH(value) DESC;
         """
-        var snapshots = try decodeAllRows(db: db, query: reactQuery)
-        if !snapshots.isEmpty {
-            print("[DevinLocalStateReader] Found \(snapshots.count) reactSettings user account(s)")
+        let reactRows = try decodeAllKeyedRows(db: db, query: reactQuery)
+        if !reactRows.isEmpty {
+            print("[DevinLocalStateReader] Found \(reactRows.count) reactSettings user account(s)")
             // Load shared local metadata once
             let localMetadata = try loadLocalMetadata(from: db)
-            return snapshots.map { DevinStateSnapshot(planInfo: $0, localMetadata: localMetadata, cachedAt: cachedAt) }
+            let signedIn = reactRows.count > 1 ? loadSignedInAccount(from: db) : nil
+            return reactRows.map { row in
+                DevinStateSnapshot(
+                    planInfo: row.planInfo,
+                    localMetadata: localMetadata,
+                    cachedAt: cachedAt,
+                    isSignedIn: signedIn?.matches(rowKey: row.key, planInfo: row.planInfo)
+                )
+            }
         }
 
         // Fallback: try legacy keys
@@ -70,7 +78,7 @@ extension DevinLocalStateReader {
         END
         LIMIT 1;
         """
-        snapshots = try decodeAllRows(db: db, query: legacyQuery)
+        let snapshots = try decodeAllRows(db: db, query: legacyQuery)
         if !snapshots.isEmpty {
             let localMetadata = try loadLocalMetadata(from: db)
             return snapshots.map { DevinStateSnapshot(planInfo: $0, localMetadata: localMetadata, cachedAt: cachedAt) }
@@ -79,6 +87,97 @@ extension DevinLocalStateReader {
         print("[DevinLocalStateReader] No plan info rows found")
         return []
     }
+    /// The account the Devin app is signed in to, as two independent clues:
+    /// the `user-<id>` its auth status names, and the address of its last
+    /// sign-in. Used only to compare against each cached row in memory; none
+    /// of it is logged, labelled or stored.
+    struct SignedInAccount {
+        let authStatusUserStatus: Data?
+        let lastLoginEmail: String?
+
+        /// True or false when either clue is available, nil when neither is.
+        func matches(rowKey: String, planInfo: DevinCachedPlanInfo) -> Bool? {
+            var decided = false
+            if let authStatusUserStatus,
+               let range = rowKey.range(of: "user-", options: .backwards) {
+                let userToken = String(rowKey[range.lowerBound...])
+                if userToken.count > "user-".count, let needle = userToken.data(using: .utf8) {
+                    if authStatusUserStatus.range(of: needle) != nil { return true }
+                    decided = true
+                }
+            }
+            if let lastLoginEmail,
+               let address = DevinProviderClient.identityComponent(from: planInfo.accountIdentityText) {
+                if address == lastLoginEmail { return true }
+                decided = true
+            }
+            return decided ? false : nil
+        }
+    }
+
+    static func loadSignedInAccount(from db: OpaquePointer) -> SignedInAccount? {
+        var userStatus: Data?
+        if let text = try? loadTextValue(
+            from: db,
+            keys: ["devinAuthStatus", "windsurfAuthStatus", "codeiumAuthStatus"]
+        ),
+           let data = text.data(using: .utf8),
+           let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           let encoded = json["userStatusProtoBinaryBase64"] as? String {
+            userStatus = Data(base64Encoded: encoded)
+        }
+
+        var lastLoginEmail: String?
+        if let text = try? loadTextValue(
+            from: db,
+            keys: ["codeium.devin-auth", "codeium.windsurf-auth"]
+        ),
+           let data = text.data(using: .utf8),
+           let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+           let email = (json["lastLoginEmail"] as? String)?
+               .trimmingCharacters(in: .whitespacesAndNewlines)
+               .lowercased(),
+           !email.isEmpty {
+            lastLoginEmail = email
+        }
+
+        guard userStatus != nil || lastLoginEmail != nil else { return nil }
+        return SignedInAccount(authStatusUserStatus: userStatus, lastLoginEmail: lastLoginEmail)
+    }
+
+    static func decodeAllKeyedRows(
+        db: OpaquePointer,
+        query: String
+    ) throws -> [(key: String, planInfo: DevinCachedPlanInfo)] {
+        let keyedQuery = query.replacingOccurrences(of: "SELECT value FROM", with: "SELECT key, value FROM")
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, keyedQuery, -1, &statement, nil) == SQLITE_OK, let statement else {
+            print("[DevinLocalStateReader] Failed to prepare keyed statement")
+            return []
+        }
+        defer { sqlite3_finalize(statement) }
+
+        var results: [(key: String, planInfo: DevinCachedPlanInfo)] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            guard let keyPointer = sqlite3_column_text(statement, 0),
+                  let valuePointer = sqlite3_column_text(statement, 1) else {
+                continue
+            }
+            let key = String(cString: keyPointer)
+            let jsonString = String(cString: valuePointer)
+            print("[DevinLocalStateReader] Got JSON row (\(jsonString.utf8.count) bytes)")
+            guard let data = jsonString.data(using: .utf8) else { continue }
+            do {
+                let planInfo = try JSONDecoder().decode(DevinCachedPlanInfo.self, from: data)
+                print("[DevinLocalStateReader] Successfully decoded plan: \(planInfo.planName) (account identity \(planInfo.accountIdentityText == nil ? "absent" : "present"))")
+                results.append((key: key, planInfo: planInfo))
+            } catch {
+                print("[DevinLocalStateReader] JSON decode error for row: \(error)")
+            }
+        }
+        return results
+    }
+
     static func decodeAllRows(db: OpaquePointer, query: String) throws -> [DevinCachedPlanInfo] {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, query, -1, &statement, nil) == SQLITE_OK, let statement else {

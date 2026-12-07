@@ -37,6 +37,14 @@ struct DevinCachedPlanInfo: Decodable {
         case hideDailyQuota
         case hideWeeklyQuota
         case accountIdentityText
+        case quota
+    }
+
+    /// The visibility flags that newer Devin builds keep beside the numbers in
+    /// the nested `quota` object rather than at the top level.
+    private struct NestedQuotaVisibility: Decodable {
+        let hideDailyQuota: Bool?
+        let hideWeeklyQuota: Bool?
     }
 
     init(from decoder: Decoder) throws {
@@ -48,11 +56,28 @@ struct DevinCachedPlanInfo: Decodable {
         gracePeriodStatus = try? container.decodeIfPresent(Int.self, forKey: .gracePeriodStatus)
         teamsTier = try? container.decodeIfPresent(Int.self, forKey: .teamsTier)
         accountIdentityText = try? container.decodeIfPresent(String.self, forKey: .accountIdentityText)
-        hideDailyQuota = (try? container.decodeIfPresent(Bool.self, forKey: .hideDailyQuota)) ?? false
-        hideWeeklyQuota = (try? container.decodeIfPresent(Bool.self, forKey: .hideWeeklyQuota)) ?? false
-        
-        if let qUsage = try? container.decodeIfPresent(DevinQuotaUsage.self, forKey: .quotaUsage) {
+
+        // Devin has written the daily/weekly quota three ways: under
+        // `quotaUsage` (Windsurf-era), flat at the top level, and — in the
+        // Devin desktop builds that show the sidebar "Daily quota / Weekly
+        // quota / Extra usage balance" popover — under a nested `quota`
+        // object. Only the nested shape carries the numbers that popover
+        // shows, so it is tried before the flat fallback, which decodes to
+        // all-nil fields whenever the row has none at the top level.
+        let nestedVisibility = try? container.decodeIfPresent(NestedQuotaVisibility.self, forKey: .quota)
+        hideDailyQuota = (try? container.decodeIfPresent(Bool.self, forKey: .hideDailyQuota))
+            ?? nestedVisibility?.hideDailyQuota
+            ?? false
+        hideWeeklyQuota = (try? container.decodeIfPresent(Bool.self, forKey: .hideWeeklyQuota))
+            ?? nestedVisibility?.hideWeeklyQuota
+            ?? false
+
+        if let qUsage = try? container.decodeIfPresent(DevinQuotaUsage.self, forKey: .quotaUsage),
+           qUsage.hasAnyValue {
             quotaUsage = qUsage
+        } else if let nested = try? container.decodeIfPresent(DevinQuotaUsage.self, forKey: .quota),
+                  nested.hasAnyValue {
+            quotaUsage = nested
         } else {
             quotaUsage = try? DevinQuotaUsage(from: decoder)
         }
@@ -72,15 +97,22 @@ struct DevinStateSnapshot {
     /// editor refreshes this cache — on launch, and when its settings panel is
     /// reopened — so this, not the read time, is how fresh the numbers are.
     let cachedAt: Date?
+    /// Whether this row belongs to the account the Devin app is signed in to
+    /// now: true or false when the cache says, nil when it cannot tell. The
+    /// editor keeps one cached plan row per account that ever signed in, and
+    /// only the signed-in one is refreshed (and shown in its own popover).
+    let isSignedIn: Bool?
 
     init(
         planInfo: DevinCachedPlanInfo,
         localMetadata: DevinLocalMetadata?,
-        cachedAt: Date? = nil
+        cachedAt: Date? = nil,
+        isSignedIn: Bool? = nil
     ) {
         self.planInfo = planInfo
         self.localMetadata = localMetadata
         self.cachedAt = cachedAt
+        self.isSignedIn = isSignedIn
     }
 }
 
@@ -110,6 +142,10 @@ struct DevinQuotaUsage: Decodable {
     let overageBalanceMicros: Int?
     let dailyResetAtUnix: Int?
     let weeklyResetAtUnix: Int?
+
+    var hasAnyValue: Bool {
+        dailyRemainingPercent != nil || weeklyRemainingPercent != nil || overageBalanceMicros != nil
+    }
 
     enum CodingKeys: String, CodingKey {
         case dailyRemainingPercent = "dailyRemainingPercent"

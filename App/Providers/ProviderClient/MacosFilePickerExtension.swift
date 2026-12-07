@@ -42,6 +42,8 @@ public extension CredentialImportService {
                     return "Select ~/.local/share/muse so Limit Counter can project Muse session spend."
                 case .cerebras:
                     return "Select a Cerebras Analytics CSV or a folder containing exported CSV reports."
+                case .devin:
+                    return "Select state.vscdb so Limit Counter can read the daily and weekly quota the Devin app caches."
                 default:
                     return "Select credential file for \(providerID.displayName)"
                 }

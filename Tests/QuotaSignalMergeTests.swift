@@ -281,10 +281,12 @@ private func testDevinDropsExpiredWindowsAndKeepsFutureDatedOnes() async throws 
     }
     try expectClose(daily.used, 35, 0.000_001, "daily used percent")
 
-    // A negative micro-balance would read as credit the user does not have.
-    for balance in snapshot.balances {
-        try expect(balance.amount >= 0, "balance \(balance.label) must be clamped at zero, got \(balance.amount)")
-    }
+    // Devin's popover shows a negative balance as owed extra usage
+    // ("-$0.25"); it must come through signed, not clamped to $0.
+    try expect(
+        snapshot.balances.contains { abs($0.amount - -0.25) < 0.000_001 },
+        "a negative overage balance must stay negative, got \(snapshot.balances.map(\.amount))"
+    )
     try expect(
         snapshot.balances.contains { abs($0.amount - 4.5) < 0.000_001 },
         "a real positive balance must still come through"
@@ -505,6 +507,166 @@ private func testDevinSingleAccountUsesPlainLabelsAndHashesTheAddress() async th
     try expect(anonymous.accountFingerprint == nil, "no identity yields no fingerprint rather than a hash of nothing")
 }
 
+// MARK: - Devin nested `quota` shape and signed-in account
+
+/// The row shape the Devin desktop build writes for a free account whose
+/// sidebar popover shows "Daily quota 11% used / Weekly quota 28% used /
+/// Extra usage balance -$0.82": the numbers sit in a nested `quota` object.
+private func devinNestedQuotaJSON(
+    identity: String,
+    dailyRemainingPercent: Int,
+    weeklyRemainingPercent: Int,
+    overageBalanceMicros: Int,
+    dailyResetAtUnix: Int,
+    weeklyResetAtUnix: Int
+) -> String {
+    """
+    {"planName":"Free","billingStrategy":"quota","isDevinUser":true,\
+    "accountIdentityText":"\(identity)","duration":0,"startTimestamp":0,"endTimestamp":0,\
+    "remainingMessages":2500,"totalMessages":2500,"remainingFlexCredits":0,\
+    "isFreeOrTrial":true,"teamsTier":19,\
+    "quota":{"dailyRemainingPercent":\(dailyRemainingPercent),\
+    "weeklyRemainingPercent":\(weeklyRemainingPercent),\
+    "overageBalanceMicros":\(overageBalanceMicros),\
+    "dailyResetAtUnix":\(dailyResetAtUnix),"weeklyResetAtUnix":\(weeklyResetAtUnix),\
+    "hideDailyQuota":false,"hideWeeklyQuota":false}}
+    """
+}
+
+/// The flat shape an older free row keeps (no `quota`, no `quotaUsage`).
+private func devinFlatQuotaJSON(
+    identity: String,
+    dailyRemainingPercent: Int,
+    weeklyRemainingPercent: Int,
+    overageBalanceMicros: Int,
+    resetAtUnix: Int
+) -> String {
+    """
+    {"planName":"Free","billingStrategy":"quota","isDevinUser":true,\
+    "accountIdentityText":"\(identity)","duration":0,"startTimestamp":0,"endTimestamp":0,\
+    "dailyRemainingPercent":\(dailyRemainingPercent),"weeklyRemainingPercent":\(weeklyRemainingPercent),\
+    "overageBalanceMicros":\(overageBalanceMicros),\
+    "dailyResetAtUnix":\(resetAtUnix),"weeklyResetAtUnix":\(resetAtUnix),\
+    "hideDailyQuota":false,"hideWeeklyQuota":false,"isFreeOrTrial":true,"isDevinFree":true}
+    """
+}
+
+private func makeNestedDevinState(
+    extraRows: [(key: String, value: String)] = [],
+    includeSignedOutAccount: Bool
+) throws -> (url: URL, root: URL) {
+    let root = FileManager.default.temporaryDirectory
+        .appendingPathComponent("limit-counter-devin-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let url = root.appendingPathComponent("state.vscdb")
+    let now = Date()
+    var rows: [(key: String, value: String)] = [
+        (
+            key: "windsurf.reactSettings.cachedPlanInfoData:user-aaaa1111",
+            value: devinNestedQuotaJSON(
+                identity: "live@example.com - Jane Doe",
+                dailyRemainingPercent: 89,
+                weeklyRemainingPercent: 72,
+                overageBalanceMicros: -824_038,
+                dailyResetAtUnix: Int(now.addingTimeInterval(15 * 3_600).timeIntervalSince1970),
+                weeklyResetAtUnix: Int(now.addingTimeInterval(6 * 86_400).timeIntervalSince1970)
+            )
+        )
+    ]
+    if includeSignedOutAccount {
+        rows.append((
+            key: "windsurf.reactSettings.cachedPlanInfoData:user-bbbb2222",
+            value: devinFlatQuotaJSON(
+                identity: "stale@example.com - stale@example.com",
+                dailyRemainingPercent: 52,
+                weeklyRemainingPercent: 0,
+                overageBalanceMicros: -13_500,
+                resetAtUnix: Int(now.addingTimeInterval(-100 * 86_400).timeIntervalSince1970)
+            )
+        ))
+    }
+    try seedDevinDatabase(at: url, rows: rows + extraRows)
+    return (url, root)
+}
+
+private func devinAuthStatusRow(userToken: String) -> (key: String, value: String) {
+    let proto = Data("\u{0A}\u{05}\(userToken)\u{12}\u{02}xx".utf8).base64EncodedString()
+    return (key: "windsurfAuthStatus", value: "{\"apiKey\":\"k\",\"userStatusProtoBinaryBase64\":\"\(proto)\"}")
+}
+
+/// A free account's popover numbers live only in the nested `quota` object;
+/// they must reach the card as the same daily, weekly and balance readings.
+private func testDevinReadsNestedQuotaForFreeAccount() async throws {
+    let state = try makeNestedDevinState(includeSignedOutAccount: false)
+    defer { try? FileManager.default.removeItem(at: state.root) }
+
+    let snapshot = try await fetchDevinSnapshot(databaseURL: state.url)
+    try expectEqual(snapshot.windows.map(\.label), ["Daily quota", "Weekly quota"], "nested quota windows")
+    try expectClose(snapshot.windows[0].used, 11, 0.000_001, "daily used percent from nested quota")
+    try expectClose(snapshot.windows[1].used, 28, 0.000_001, "weekly used percent from nested quota")
+    guard let balance = snapshot.balances.first else {
+        throw SignalMergeTestError.failure("missing extra usage balance")
+    }
+    try expectClose(balance.amount, -0.824_038, 0.000_001, "signed extra usage balance")
+    try expectEqual(balance.valueText, "-$0.82", "balance text matches Devin's popover")
+    try expect(balance.resetDate == nil, "a zero billing period must not become a 1970 reset date")
+    try expectEqual(snapshot.usageCredits?.balance?.amount, balance.amount, "the balance feeds the Usage Credits row")
+    try expectEqual(snapshot.planName, "Free", "plan name")
+}
+
+/// With a signed-out account's row still cached, the signed-in one (named by
+/// the auth status) takes the plain labels and the Usage Credits row, and the
+/// leftover row raises no "open Devin to refresh" warning.
+private func testDevinPrefersSignedInAccountFromAuthStatus() async throws {
+    let state = try makeNestedDevinState(
+        extraRows: [devinAuthStatusRow(userToken: "user-aaaa1111")],
+        includeSignedOutAccount: true
+    )
+    defer { try? FileManager.default.removeItem(at: state.root) }
+
+    let snapshot = try await fetchDevinSnapshot(databaseURL: state.url)
+    try expectEqual(snapshot.windows.map(\.label), ["Daily quota", "Weekly quota"], "signed-in account keeps plain labels; the expired leftover is dropped")
+    try expectClose(snapshot.windows[0].used, 11, 0.000_001, "signed-in daily used percent")
+    try expect(
+        !snapshot.signals.contains { $0.title == "Devin quota reading is stale" },
+        "a signed-out account's expired row must not raise the stale warning, got \(snapshot.signals.map(\.title))"
+    )
+    try expectClose(snapshot.usageCredits?.balance?.amount ?? .nan, -0.824_038, 0.000_001, "Usage Credits shows the signed-in balance")
+    try expect(
+        snapshot.balances.contains { $0.label == "Extra usage balance (account 1)" },
+        "the leftover account's balance stays, numbered, got \(snapshot.balances.map(\.label))"
+    )
+    try expectEqual(
+        snapshot.accountFingerprint,
+        ProviderAccountFingerprint.make(providerID: .devin, components: ["live@example.com", "stale@example.com"]),
+        "the fingerprint still covers every cached account"
+    )
+}
+
+/// `lastLoginEmail` alone also identifies the signed-in row, compared in
+/// memory and never copied into the snapshot.
+private func testDevinPrefersSignedInAccountFromLastLoginEmail() async throws {
+    let state = try makeNestedDevinState(
+        extraRows: [(key: "codeium.windsurf-auth", value: "{\"lastLoginEmail\":\"Live@Example.com\"}")],
+        includeSignedOutAccount: true
+    )
+    defer { try? FileManager.default.removeItem(at: state.root) }
+
+    let snapshot = try await fetchDevinSnapshot(databaseURL: state.url)
+    try expectEqual(snapshot.windows.map(\.label), ["Daily quota", "Weekly quota"], "lastLoginEmail picks the signed-in row")
+    var stored = snapshot.windows.map(\.label) + snapshot.balances.map(\.label) + snapshot.stats.map(\.label)
+    stored += snapshot.signals.flatMap { [$0.title, $0.message] }
+    stored += [snapshot.planName ?? ""]
+    try expect(!stored.contains { $0.localizedCaseInsensitiveContains("example.com") }, "no address in the snapshot, got \(stored)")
+}
+
+private func testCurrencyFormatterPutsSignBeforeSymbol() throws {
+    try expectEqual(formattedMetricValue(-0.824_038, unit: "$"), "-$0.82", "negative dollars")
+    try expectEqual(formattedMetricValue(-0.001, unit: "$"), "$0.00", "a value that rounds to zero has no sign")
+    try expectEqual(formattedMetricValue(4.5, unit: "$"), "$4.50", "positive dollars unchanged")
+    try expectEqual(formattedMetricValue(-3, unit: "£"), "-£3.00", "negative pounds")
+}
+
 @main
 private enum QuotaSignalMergeTestRunner {
     static func main() async throws {
@@ -518,6 +680,10 @@ private enum QuotaSignalMergeTestRunner {
         try await testDevinStaleSignalSurvivesDetectionAndPersistence()
         try await testDevinKeepsAccountIdentityOutOfTheSnapshot()
         try await testDevinSingleAccountUsesPlainLabelsAndHashesTheAddress()
+        try await testDevinReadsNestedQuotaForFreeAccount()
+        try await testDevinPrefersSignedInAccountFromAuthStatus()
+        try await testDevinPrefersSignedInAccountFromLastLoginEmail()
+        try testCurrencyFormatterPutsSignBeforeSymbol()
         print("Quota signal merge tests passed")
     }
 }

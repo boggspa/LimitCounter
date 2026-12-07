@@ -41,9 +41,12 @@ extension ProviderCredentialView {
     func importDetectedCredential(_ detected: CredentialImportService.DetectedCredential) {
         if detected.providerID == .openai || detected.providerID == .kimi || detected.providerID == .antigravity
             || detected.providerID == .mistral || detected.providerID == .cerebras
-            || detected.providerID == .meta {
+            || detected.providerID == .meta || detected.providerID == .devin {
             // Auto-detection can suggest the path, but only NSOpenPanel can
-            // issue a persistent sandbox grant for this folder.
+            // issue a persistent sandbox grant for this folder. Devin's
+            // state.vscdb is outside the container too: importing it directly
+            // saved a path the sandbox could never open, so the card stayed
+            // "No usage data yet".
             importFromFile()
             return
         }

@@ -44,15 +44,37 @@ extension DevinProviderClient {
         // order, which the reader sorts by payload length, a value that moves
         // as usage digits do; a label that swapped accounts between fetches
         // would read as a reset.
-        let ordered = Self.orderedForLabelling(states)
+        //
+        // When the cache names the signed-in account, that account is the one
+        // Devin's own sidebar popover shows and the only one the editor keeps
+        // refreshing, so its meters take the plain labels ("Daily quota",
+        // "Extra usage balance" — the latter is what the Usage Credits row
+        // looks for). Rows left behind by accounts that signed out are still
+        // numbered among themselves, but their expired windows are dropped
+        // quietly: opening Devin would not refresh them, so a "reading is
+        // stale" warning would ask for something that cannot help.
+        let signedIn = states.filter { $0.isSignedIn == true }
+        let current: DevinStateSnapshot? = signedIn.count == 1 ? signedIn[0] : nil
+        let others = current == nil ? states : states.filter { $0.isSignedIn != true }
+        var labelled: [(state: DevinStateSnapshot, qualifier: String?, reportsStaleness: Bool)] = []
+        if let current {
+            labelled.append((current, nil, true))
+        }
+        for (index, state) in Self.orderedForLabelling(others).enumerated() {
+            labelled.append((state, "account \(index + 1)", current == nil))
+        }
         var allWindows: [QuotaWindow] = []
         var allBalances: [QuotaBalance] = []
         var allStats: [QuotaStat] = []
         var allSignals: [QuotaSignal] = []
         var allEvents: [UsageEvent] = []
         var planNames: [String] = []
-        for (index, state) in ordered.enumerated() {
-            let snap = makeSnapshot(from: state, accountQualifier: "account \(index + 1)")
+        for entry in labelled {
+            let snap = makeSnapshot(
+                from: entry.state,
+                accountQualifier: entry.qualifier,
+                reportsStaleness: entry.reportsStaleness
+            )
             allWindows.append(contentsOf: snap.windows)
             allBalances.append(contentsOf: snap.balances)
             allStats.append(contentsOf: snap.stats)

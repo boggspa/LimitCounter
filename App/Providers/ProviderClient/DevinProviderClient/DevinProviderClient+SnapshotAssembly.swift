@@ -16,7 +16,14 @@ extension DevinProviderClient {
     ///   reading, to keep their meters apart ("account 2"); nil for a single
     ///   account, whose labels stay plain. Never derived from the account's
     ///   identity, see `mergeSnapshots`.
-    func makeSnapshot(from state: DevinStateSnapshot, accountQualifier: String?) -> QuotaSnapshot {
+    /// - Parameter reportsStaleness: Whether expired windows raise the "reading
+    ///   is stale" warning. False for a signed-out account's leftover row,
+    ///   which opening Devin would not refresh.
+    func makeSnapshot(
+        from state: DevinStateSnapshot,
+        accountQualifier: String?,
+        reportsStaleness: Bool = true
+    ) -> QuotaSnapshot {
         let planInfo = state.planInfo
         let localMetadata = state.localMetadata
         let now = Date()
@@ -98,16 +105,21 @@ extension DevinProviderClient {
         }
 
         if let overageBalanceMicros = planInfo.quotaUsage?.overageBalanceMicros {
-            // The cache reports tiny negative micro-balances; a negative
-            // "balance" reads as credit the user does not have.
-            let balance = max(0, Double(overageBalanceMicros) / 1_000_000.0)
+            // Kept signed, as Devin's own popover shows it: a negative
+            // balance is extra usage consumed past the plan's quota (owed),
+            // not credit. Clamping it to $0 hid real overage spend.
+            let balance = Double(overageBalanceMicros) / 1_000_000.0
             balances.append(
                 QuotaBalance(
                     label: qualified("Extra usage balance"),
                     amount: balance,
                     unit: "$",
                     subtitle: "Extra usage balance",
-                    resetDate: Date(timeIntervalSince1970: TimeInterval(planInfo.endTimestamp / 1000))
+                    // Newer caches write a zero billing period; 1970 is not a
+                    // reset date.
+                    resetDate: planInfo.endTimestamp > 0
+                        ? Date(timeIntervalSince1970: TimeInterval(planInfo.endTimestamp / 1000))
+                        : nil
                 )
             )
         }
@@ -275,7 +287,7 @@ extension DevinProviderClient {
             )
         }
 
-        if !expiredWindowLabels.isEmpty {
+        if reportsStaleness, !expiredWindowLabels.isEmpty {
             let names = expiredWindowLabels.joined(separator: " and ")
             let age = state.cachedAt.map { cachedAt -> String in
                 let days = Calendar.current.dateComponents([.day], from: cachedAt, to: now).day ?? 0
