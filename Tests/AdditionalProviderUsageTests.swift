@@ -268,14 +268,14 @@ private func testAntigravityRequestsArgonCapableQuotaSchema() async throws {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [OpenRouterMockURLProtocol.self]
     let snapshot = try await AntigravityProviderClient(session: URLSession(configuration: configuration))
-        .fetchSnapshot(credentials: ProviderCredential(bookmarkData: bookmark), userInitiated: true)
+        .fetchSnapshot(credentials: ProviderCredential(bookmarkData: bookmark))
     try expectEqual(paths, ["/v1internal:loadCodeAssist", "/v1internal:retrieveUserQuotaSummary"], "Fetches metadata and quota")
     try expectEqual(snapshot.windows.count, 5, "A real client request includes the independent Argon meter")
     try expectClose(snapshot.windows.first { $0.label == "Gemini 4 Argon Weekly" }?.used ?? -1, 25,
                     "Argon quota reaches the client snapshot")
 }
 
-private func testAntigravityAccountsKeepSeparateQuotaCachesAndRefreshCadence() async throws {
+private func testAntigravityRefreshesEachAccountOnEverySync() async throws {
     let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("limit-counter-antigravity-accounts-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: root) }
@@ -297,11 +297,11 @@ private func testAntigravityAccountsKeepSeparateQuotaCachesAndRefreshCadence() a
     let secondary = try credential(for: "secondary")
     let rejected = try credential(for: "rejected")
     var remainingBySession = ["Bearer fixture-primary": 0.8, "Bearer fixture-secondary": 0.3]
-    var requestsBySession: [String: Int] = [:]
+    var quotaRequests: [String: Int] = [:]
+    var rateLimitedSession: String?
     OpenRouterMockURLProtocol.handler = { request in
         try expectEqual(request.url?.host, "daily-cloudcode-pa.googleapis.com", "Uses the quota service")
         let session = request.value(forHTTPHeaderField: "Authorization") ?? ""
-        requestsBySession[session, default: 0] += 1
         if session == "Bearer fixture-rejected" {
             return (HTTPURLResponse(url: request.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!, Data())
         }
@@ -312,6 +312,10 @@ private func testAntigravityAccountsKeepSeparateQuotaCachesAndRefreshCadence() a
             return (response, Data(#"{"cloudaicompanionProject":"fixture-project","paidTier":{"name":"Google AI Pro"}}"#.utf8))
         }
         try expectEqual(request.url?.path, "/v1internal:retrieveUserQuotaSummary", "Requests quota for this session")
+        quotaRequests[session, default: 0] += 1
+        if session == rateLimitedSession {
+            return (HTTPURLResponse(url: request.url!, statusCode: 429, httpVersion: nil, headerFields: nil)!, Data())
+        }
         let body = """
         {"groups":[{"buckets":[
           {"bucketId":"gemini-weekly","remainingFraction":\(remaining)},
@@ -329,24 +333,30 @@ private func testAntigravityAccountsKeepSeparateQuotaCachesAndRefreshCadence() a
         snapshot.windows.first { $0.label == "Gemini Weekly" }?.used ?? -1
     }
 
-    let primaryInitial = try await client.fetchSnapshot(credentials: primary, userInitiated: true)
+    let primaryInitial = try await client.fetchSnapshot(credentials: primary)
     try expectClose(weeklyUsed(primaryInitial), 20, "Primary starts with its own quota")
     let secondaryInitial = try await client.fetchSnapshot(credentials: secondary)
-    try expectClose(weeklyUsed(secondaryInitial), 70, "Primary cooldown cannot suppress the secondary's first fetch")
+    try expectClose(weeklyUsed(secondaryInitial), 70, "Secondary starts with its own quota")
 
     remainingBySession["Bearer fixture-primary"] = 0.6
-    let primaryRefreshed = try await client.fetchSnapshot(credentials: primary, userInitiated: true)
-    try expectClose(weeklyUsed(primaryRefreshed), 40, "Primary manual refresh fetches immediately")
-    let secondaryCached = try await client.fetchSnapshot(credentials: secondary)
-    try expectClose(weeklyUsed(secondaryCached), 70, "Secondary keeps its own cached quota after a primary refresh")
-
     remainingBySession["Bearer fixture-secondary"] = 0.1
-    let secondaryRefreshed = try await client.fetchSnapshot(credentials: secondary, userInitiated: true)
-    try expectClose(weeklyUsed(secondaryRefreshed), 90, "Secondary manual refresh fetches immediately")
-    let primaryCached = try await client.fetchSnapshot(credentials: primary)
-    try expectClose(weeklyUsed(primaryCached), 40, "Primary keeps its own cached quota after a secondary refresh")
-    try expectEqual(requestsBySession["Bearer fixture-primary"], 4, "Primary cached reads respect its cooldown")
-    try expectEqual(requestsBySession["Bearer fixture-secondary"], 4, "Secondary cached reads respect its cooldown")
+    let primaryRefreshed = try await client.fetchSnapshot(credentials: primary)
+    let secondaryRefreshed = try await client.fetchSnapshot(credentials: secondary)
+    try expectClose(weeklyUsed(primaryRefreshed), 40, "The next sync reads the new primary quota")
+    try expectClose(weeklyUsed(secondaryRefreshed), 90, "The next sync reads the new secondary quota")
+    try expectEqual(quotaRequests["Bearer fixture-primary"], 2, "One primary quota request per sync")
+    try expectEqual(quotaRequests["Bearer fixture-secondary"], 2, "One secondary quota request per sync")
+
+    rateLimitedSession = "Bearer fixture-primary"
+    do {
+        _ = try await client.fetchSnapshot(credentials: primary)
+        throw AdditionalProviderTestError.failure("A failed sync reported a previous reading as fresh")
+    } catch ProviderFetchError.rateLimited {}
+    rateLimitedSession = nil
+    remainingBySession["Bearer fixture-primary"] = 0.5
+    let recovered = try await client.fetchSnapshot(credentials: primary)
+    try expectClose(weeklyUsed(recovered), 50, "The next normal sync can recover without a manual refresh")
+    try expectEqual(quotaRequests["Bearer fixture-primary"], 4, "A failed sync does not trigger extra quota requests")
 
     do {
         _ = try await client.fetchSnapshot(credentials: nil)
@@ -354,7 +364,7 @@ private func testAntigravityAccountsKeepSeparateQuotaCachesAndRefreshCadence() a
     } catch ProviderFetchError.notConfigured {}
 
     do {
-        _ = try await client.fetchSnapshot(credentials: rejected, userInitiated: true)
+        _ = try await client.fetchSnapshot(credentials: rejected)
         throw AdditionalProviderTestError.failure("A failed account borrowed another account's cached quota")
     } catch ProviderFetchError.invalidCredential {}
 }
@@ -599,63 +609,6 @@ private func testAntigravityImportAcceptsOfficialCLIDataFolder() throws {
             "Antigravity missing-token error"
         )
     }
-}
-
-private func testAntigravityRefreshCadenceLoopsFourSevenSixteenThreeTwentyOne() throws {
-    try expectEqual(AntigravityRefreshCadence.intervalsMinutes, [4, 7, 16, 3, 21], "Antigravity cadence minutes")
-    try expectClose(AntigravityRefreshCadence.interval(at: 0), 4 * 60, "Antigravity step 1")
-    try expectClose(AntigravityRefreshCadence.interval(at: 1), 7 * 60, "Antigravity step 2")
-    try expectClose(AntigravityRefreshCadence.interval(at: 2), 16 * 60, "Antigravity step 3")
-    try expectClose(AntigravityRefreshCadence.interval(at: 3), 3 * 60, "Antigravity step 4")
-    try expectClose(AntigravityRefreshCadence.interval(at: 4), 21 * 60, "Antigravity step 5")
-    try expectEqual(AntigravityRefreshCadence.nextIndex(after: 4), 0, "Antigravity cadence loops")
-
-    let start = date("2026-08-10T12:00:00Z")
-    try expect(
-        AntigravityRefreshCadence.isDue(
-            now: start,
-            cadenceIndex: 0,
-            fetchedAt: nil,
-            lastAttemptAt: nil
-        ),
-        "Antigravity first autonomous refresh is due immediately"
-    )
-    try expect(
-        !AntigravityRefreshCadence.isDue(
-            now: start.addingTimeInterval(3 * 60),
-            cadenceIndex: 0,
-            fetchedAt: start,
-            lastAttemptAt: start
-        ),
-        "Antigravity step 1 waits the full 4 minutes"
-    )
-    try expect(
-        AntigravityRefreshCadence.isDue(
-            now: start.addingTimeInterval(4 * 60),
-            cadenceIndex: 0,
-            fetchedAt: start,
-            lastAttemptAt: start
-        ),
-        "Antigravity step 1 becomes due at 4 minutes"
-    )
-    try expect(
-        !AntigravityRefreshCadence.isDue(
-            now: start.addingTimeInterval(15 * 60),
-            cadenceIndex: 2,
-            fetchedAt: start,
-            lastAttemptAt: start
-        ),
-        "Antigravity step 3 still waits until 16 minutes"
-    )
-    try expect(
-        AntigravityRefreshCadence.isDue(
-            now: start.addingTimeInterval(16 * 60),
-            cadenceIndex: 2,
-            fetchedAt: start,
-            lastAttemptAt: start
-        ),
-        "Antigravity step 3 becomes due at 16 minutes"
-    )
 }
 
 private func testMistralCatalogueRatesAndCharsEstimate() throws {
@@ -4353,7 +4306,7 @@ private enum AdditionalProviderUsageTestRunner {
         try testAntigravityParsesOfficialGeminiAndClaudeGPTBuckets()
         try testAntigravityParsesIndependentArgonWeeklyBucket()
         try await testAntigravityRequestsArgonCapableQuotaSchema()
-        try await testAntigravityAccountsKeepSeparateQuotaCachesAndRefreshCadence()
+        try await testAntigravityRefreshesEachAccountOnEverySync()
         try testAntigravityParsesSeparatedClaudeAndGPTBuckets()
         try testAntigravityFailsClosedWithoutBothGeminiBuckets()
         try testAntigravityParsesFractionalSecondResetTimes()
@@ -4361,7 +4314,6 @@ private enum AdditionalProviderUsageTestRunner {
         try testAntigravityDecodesKeychainSignIn()
         try testAntigravityKeychainSignInIsOnlyForTheDefaultFolder()
         try testAntigravityImportAcceptsOfficialCLIDataFolder()
-        try testAntigravityRefreshCadenceLoopsFourSevenSixteenThreeTwentyOne()
         try testMistralCatalogueRatesAndCharsEstimate()
         try testMistralLocalCostUsesTaskWraithEstimateDoctrine()
         try testMistralJsonlUniquePayloadCharsEstimate()

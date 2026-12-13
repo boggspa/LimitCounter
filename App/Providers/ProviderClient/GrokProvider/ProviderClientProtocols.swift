@@ -11,9 +11,6 @@ import Darwin
 
 // MARK: - AccountScopedProviderClient
 
-/// Providers that distinguish manual vs timer-driven refreshes. Callers pass
-/// `userInitiated` so the client can apply its own cadence (for example
-/// Antigravity's looping quota poll) while still serving cache between polls.
 /// A client whose caches, keychain items or local folders differ per account.
 /// The coordinator prefers this entry point when a client offers it; clients
 /// without per-account state never need to know which slot they serve.
@@ -38,6 +35,7 @@ protocol ProviderPartialRefreshReporting {
 
 // MARK: - UserInitiatedProviderClient
 
+/// A client that distinguishes manual from automatic refreshes.
 public protocol UserInitiatedProviderClient: ProviderClient {
     func fetchSnapshot(
         credentials: ProviderCredential?,

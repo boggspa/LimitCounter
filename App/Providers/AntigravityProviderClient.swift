@@ -6,7 +6,7 @@ import Foundation
 
 
 
-public struct AntigravityProviderClient: UserInitiatedProviderClient {
+public struct AntigravityProviderClient: ProviderClient {
     public let providerID: ProviderID = .antigravity
 
     static let clientID = "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com"

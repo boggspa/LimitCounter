@@ -1,11 +1,5 @@
 import Foundation
 
-
-
-
-
-/// Autonomous Antigravity quota refresh cadence (minutes): 4 → 7 → 16 → 3 → 21 → loop.
-
 // MARK: - AntigravityQuotaSummaryParser
 
 nonisolated enum AntigravityQuotaSummaryParser {
