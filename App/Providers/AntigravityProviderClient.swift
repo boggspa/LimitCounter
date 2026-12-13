@@ -42,6 +42,7 @@ public struct AntigravityProviderClient: ProviderClient {
     )!
 
     let session: URLSession
+    let renewedTokens = AntigravityRenewedTokens()
 
     public init(session: URLSession = .shared) {
         self.session = session

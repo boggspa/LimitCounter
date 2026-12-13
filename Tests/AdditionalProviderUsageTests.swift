@@ -369,6 +369,67 @@ private func testAntigravityRefreshesEachAccountOnEverySync() async throws {
     } catch ProviderFetchError.invalidCredential {}
 }
 
+private func testAntigravityReusesOnlyValidRenewalsForTheSameSignIn() async throws {
+    let root = FileManager.default.temporaryDirectory
+        .appendingPathComponent("limit-counter-antigravity-renewal-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let tokenFile = root.appendingPathComponent("antigravity-oauth-token")
+    func expiredSignIn(_ name: String) -> Data {
+        Data(#"{"token":{"access_token":"expired","refresh_token":"\#(name)","expiry":"2020-01-01T00:00:00Z"}}"#.utf8)
+    }
+    let original = expiredSignIn("first")
+    try original.write(to: tokenFile)
+    let credential = ProviderCredential(bookmarkData: try root.bookmarkData(
+        options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil
+    ))
+    var renewals = 0
+    var quotaBearers: [String] = []
+    var rejectToken = false
+    OpenRouterMockURLProtocol.handler = { request in
+        let success = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        if request.url == AntigravityProviderClient.tokenURL {
+            renewals += 1
+            let lifetime = renewals == 3 ? 60 : 3600
+            let body = #"{"access_token":"renewed-\#(renewals)","expires_in":\#(lifetime)}"#
+            return (success, Data(body.utf8))
+        }
+        if request.url == AntigravityProviderClient.loadCodeAssistURL {
+            return (success, Data(#"{"cloudaicompanionProject":"fixture-project"}"#.utf8))
+        }
+        try expectEqual(request.url, AntigravityProviderClient.quotaSummaryURL, "Only query quota after renewal")
+        quotaBearers.append(request.value(forHTTPHeaderField: "Authorization") ?? "")
+        if rejectToken {
+            return (HTTPURLResponse(url: request.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!, Data())
+        }
+        let body = #"{"groups":[{"buckets":[{"bucketId":"gemini-5h","remainingFraction":1},{"bucketId":"gemini-weekly","remainingFraction":0.8}]}]}"#
+        return (success, Data(body.utf8))
+    }
+    defer { OpenRouterMockURLProtocol.handler = nil }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [OpenRouterMockURLProtocol.self]
+    let client = AntigravityProviderClient(session: URLSession(configuration: configuration))
+    _ = try await client.fetchSnapshot(credentials: credential)
+    _ = try await client.fetchSnapshot(credentials: credential)
+    try expectEqual(renewals, 1, "The same unchanged CLI sign-in needs only one renewal")
+    try expectEqual(quotaBearers, ["Bearer renewed-1", "Bearer renewed-1"], "Each sync still fetches live quota")
+    try expectEqual(try Data(contentsOf: tokenFile), original, "The CLI session stays read-only")
+
+    try expiredSignIn("second").write(to: tokenFile)
+    _ = try await client.fetchSnapshot(credentials: credential)
+    try expectEqual(quotaBearers.last, "Bearer renewed-2", "A new sign-in in the same folder replaces the renewal")
+    rejectToken = true
+    do {
+        _ = try await client.fetchSnapshot(credentials: credential)
+        throw AdditionalProviderTestError.failure("An invalidated renewal returned fresh quota")
+    } catch ProviderFetchError.invalidCredential {}
+    rejectToken = false
+    _ = try await client.fetchSnapshot(credentials: credential)
+    try expectEqual(quotaBearers.last, "Bearer renewed-3", "A rejected renewal is not used again")
+    _ = try await client.fetchSnapshot(credentials: credential)
+    try expectEqual(quotaBearers.last, "Bearer renewed-4", "A near-expiry token is not reused")
+}
+
 private func testAntigravityParsesSeparatedClaudeAndGPTBuckets() throws {
     let payload = """
     {
@@ -4307,6 +4368,7 @@ private enum AdditionalProviderUsageTestRunner {
         try testAntigravityParsesIndependentArgonWeeklyBucket()
         try await testAntigravityRequestsArgonCapableQuotaSchema()
         try await testAntigravityRefreshesEachAccountOnEverySync()
+        try await testAntigravityReusesOnlyValidRenewalsForTheSameSignIn()
         try testAntigravityParsesSeparatedClaudeAndGPTBuckets()
         try testAntigravityFailsClosedWithoutBothGeminiBuckets()
         try testAntigravityParsesFractionalSecondResetTimes()

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 
@@ -26,7 +27,7 @@ extension AntigravityProviderClient {
 
         guard access.keychainFallbackAllowed else {
             throw ProviderFetchError.credentialExpired(
-                "The granted Antigravity folder no longer holds a CLI sign-in. Sign in with agy in that folder again, then refresh Limit Counter."
+                "The granted Antigravity folder no longer holds a CLI sign-in. Sign in with agy in that folder again."
             )
         }
 
@@ -42,7 +43,7 @@ extension AntigravityProviderClient {
             return data
         case .itemNotFound:
             throw ProviderFetchError.credentialExpired(
-                "No Antigravity CLI sign-in was found in the folder or the Keychain. Sign in with agy again, then refresh Limit Counter."
+                "No Antigravity CLI sign-in was found in the folder or the Keychain. Sign in with agy again."
             )
         case .failed(let detail):
             throw ProviderFetchError.parsingError("Could not read the Antigravity CLI sign-in from the Keychain: \(detail)")
@@ -62,7 +63,11 @@ extension AntigravityProviderClient {
             throw ProviderFetchError.parsingError("Antigravity CLI session has an unexpected format.")
         }
 
-        let accessToken = try await usableAccessToken(from: oauthSession)
+        let accessToken = try await usableAccessToken(
+            from: oauthSession,
+            source: access.tokenFileURL.standardizedFileURL,
+            tokenData: tokenData
+        )
         let metadata = try await loadCodeAssist(accessToken: accessToken)
         guard let project = metadata.cloudaicompanionProject?
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -83,18 +88,24 @@ extension AntigravityProviderClient {
         }
         return observation
     }
-    func usableAccessToken(from oauthSession: AntigravityOAuthSession) async throws -> String {
+    func usableAccessToken(from oauthSession: AntigravityOAuthSession, source: URL, tokenData: Data) async throws -> String {
         if let expiry = oauthSession.expiry,
-           expiry.timeIntervalSinceNow > 5 * 60 {
+           expiry.timeIntervalSinceNow > AntigravityRenewedTokens.expiryBuffer {
             return oauthSession.accessToken
         }
 
         guard let refreshToken = oauthSession.refreshToken else {
             throw ProviderFetchError.credentialExpired(
-                "The Antigravity CLI session expired. Sign in with agy again, then refresh Limit Counter."
+                "The Antigravity CLI session expired. Sign in with agy again."
             )
         }
 
+        let fingerprint = SHA256.hash(data: tokenData)
+        if let token = await renewedTokens.token(for: source, matching: fingerprint) {
+            return token
+        }
+
+        let requestedAt = Date()
         var request = URLRequest(url: Self.tokenURL, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -130,15 +141,22 @@ extension AntigravityProviderClient {
 
         struct RefreshResponse: Decodable {
             let accessToken: String
+            let expiresIn: TimeInterval?
 
             private enum CodingKeys: String, CodingKey {
                 case accessToken = "access_token"
+                case expiresIn = "expires_in"
             }
         }
 
-        guard let token = try? JSONDecoder().decode(RefreshResponse.self, from: data).accessToken,
-              let normalized = token.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty else {
+        guard let refresh = try? JSONDecoder().decode(RefreshResponse.self, from: data),
+              let normalized = refresh.accessToken.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty else {
             throw ProviderFetchError.parsingError("Antigravity OAuth response omitted an access token.")
+        }
+        if let lifetime = refresh.expiresIn {
+            await renewedTokens.store(
+                normalized, for: source, fingerprint: fingerprint, expiry: requestedAt.addingTimeInterval(lifetime)
+            )
         }
         return normalized
     }
@@ -181,6 +199,7 @@ extension AntigravityProviderClient {
         case 200:
             return data
         case 401, 403:
+            await renewedTokens.invalidate(accessToken)
             throw ProviderFetchError.invalidCredential
         case 429:
             throw ProviderFetchError.rateLimited
