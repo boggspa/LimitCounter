@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 @main
@@ -110,6 +111,16 @@ struct ModelUsageAnalyticsTests {
         let compressed = try archive.cloudEncoded()
         let cloudDecoded = try ModelUsageArchive.decodeCloud(compressed)
         expect(cloudDecoded == archive, "Compressed CloudKit archive round trip")
+        var expanded = archive
+        expanded.buckets.append(.init(source: "hub:codex", model: "external", start: now, seconds: 300, tokens: .init(input: 100)))
+        for legacy in [false, true] {
+            let asset = try await expanded.cloudAsset(legacy: legacy)
+            let expected = legacy ? expanded.legacySubset : expanded
+            let restored = try ModelUsageArchive.decodeCloud(asset.payload)
+            expect(restored == expected && asset.version == expected.version, "Each asset carries the matching schema and rows")
+            let digest = SHA256.hash(data: try expected.cloudEncoded()).map { String(format: "%02x", $0) }.joined()
+            expect(asset.hash == digest, "Background preparation retains the published digest")
+        }
         let oldTransport = try ModelUsageArchive.decodeCloud(data)
         expect(oldTransport == archive, "Uncompressed archive backward compatibility")
         var largeArchive = archive

@@ -39,6 +39,7 @@ final class AppStateStore: ObservableObject {
     let store: QuotaSnapshotStore
     let analyticsKeychain: KeychainService
     var modelUsageTask: Task<Void, Never>?
+    var hasPublishedCurrentModelUsage = false
     let cloudSync = CloudKitSyncService.shared
     var hasBootstrapped = false
     var cloudPublishTask: Task<Void, Never>?

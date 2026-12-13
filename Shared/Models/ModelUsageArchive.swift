@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 
@@ -100,6 +101,19 @@ nonisolated struct ModelUsageArchive: Codable, Equatable, Sendable {
     static func decode(_ data: Data) throws -> Self {
         guard data.count <= 80_000_000 else { throw ModelUsageError.invalidArchive }
         return try JSONDecoder().decode(Self.self, from: data).validated()
+    }
+
+    /// Keep filtering, encoding and hashing off the UI actor. Build one asset
+    /// at a time so the compatibility copy never overlaps the current payload.
+    func cloudAsset(legacy: Bool) async throws -> (payload: Data, hash: String, version: Int) {
+        try await Task.detached(priority: .utility) {
+            try autoreleasepool {
+                let archive = legacy ? legacySubset : self
+                let payload = try archive.cloudEncoded()
+                let hash = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+                return (payload, hash, archive.version)
+            }
+        }.value
     }
 
     /// Versioned compressed transport for CKAsset, independent of quota payloads.

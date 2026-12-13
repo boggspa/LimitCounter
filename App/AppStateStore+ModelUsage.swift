@@ -40,7 +40,7 @@ extension AppStateStore {
         modelUsageTask = Task { @MainActor in
             defer { modelUsageTask = nil; isIndexingModelUsage = false }
             isIndexingModelUsage = true
-            modelUsageSyncError = nil
+            if modelUsageSyncError != nil { modelUsageSyncError = nil }
             #if os(macOS)
             var roots: [LocalModelUsageSource: [URL]] = [:]
             var opened: [URL] = []
@@ -118,9 +118,19 @@ extension AppStateStore {
                     hubAccounts: hubAccounts) { message in
                     await MainActor.run { [weak self] in self?.modelUsageStatus = message }
                 }
-                modelUsage = archive
-                modelUsageStatus = unavailable ? "Some accounts are locked. Showing their saved history." : nil
-                do { try await cloudSync.publishModelUsage(archive) }
+                let status = unavailable ? "Some accounts are locked. Showing their saved history." : nil
+                if modelUsageStatus != status { modelUsageStatus = status }
+                if modelUsage != archive {
+                    modelUsage = archive
+                    hasPublishedCurrentModelUsage = false
+                }
+                // Retry after launch or a failed upload. Once both formats have
+                // succeeded, an unchanged scan needs no encoding or compression.
+                guard !hasPublishedCurrentModelUsage else { return }
+                do {
+                    try await cloudSync.publishModelUsage(archive)
+                    hasPublishedCurrentModelUsage = true
+                }
                 catch { modelUsageSyncError = "History is saved on this Mac. iCloud analytics sync is unavailable; refresh to retry." }
             } catch {
                 modelUsageStatus = "History indexing could not finish. Cached history is still available; refresh to retry."

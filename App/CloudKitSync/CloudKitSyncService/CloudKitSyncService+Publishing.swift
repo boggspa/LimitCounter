@@ -1,5 +1,4 @@
 import CloudKit
-import CryptoKit
 import Foundation
 #if os(iOS)
 import UserNotifications
@@ -13,11 +12,10 @@ extension CloudKitSyncService {
     /// The latest collecting Mac is the publisher, matching the existing status model.
     func publishModelUsage(_ archive: ModelUsageArchive) async throws {
         try await publishModelUsage(archive, recordID: modelUsageV2RecordID, hashKey: "cloudkit.modelUsage.publishedHash.v2")
-        try await publishModelUsage(archive.legacySubset, recordID: modelUsageRecordID, hashKey: "cloudkit.modelUsage.publishedHash.v1")
+        try await publishModelUsage(archive, recordID: modelUsageRecordID, hashKey: "cloudkit.modelUsage.publishedHash.v1", legacy: true)
     }
-    func publishModelUsage(_ archive: ModelUsageArchive, recordID: CKRecord.ID, hashKey: String) async throws {
-        let payload = try archive.cloudEncoded()
-        let hash = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+    private func publishModelUsage(_ archive: ModelUsageArchive, recordID: CKRecord.ID, hashKey: String, legacy: Bool = false) async throws {
+        let (payload, hash, version) = try await archive.cloudAsset(legacy: legacy)
         guard defaults.string(forKey: hashKey) != hash else { return }
         guard try await container.accountStatus() == .available else { throw CloudKitSyncError.accountUnavailable }
         let record: CKRecord
@@ -32,7 +30,7 @@ extension CloudKitSyncService {
         defer { try? FileManager.default.removeItem(at: url) }
         record["archive"] = CKAsset(fileURL: url)
         record["generatedAt"] = archive.generatedAt as NSDate
-        record["schemaVersion"] = archive.version as NSNumber
+        record["schemaVersion"] = version as NSNumber
         record["rateVersion"] = archive.rateVersion as NSString
         _ = try await database.save(record)
         // Only record success: a failed publication remains eligible for the next refresh.
