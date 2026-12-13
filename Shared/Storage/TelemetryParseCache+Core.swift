@@ -109,13 +109,18 @@ extension TelemetryParseCache {
     /// still wants. The size bound targets the repeatedly-scanned working set —
     /// historical files are read once by backfill and then never again, so
     /// retaining them costs disk for no hit-rate.
-    public func prune(provider: String, keepingNewest maxEntries: Int) {
+    /// When the budget comes from a single account, only evict entries below
+    /// that account's folder. Other accounts may not even be accessible now.
+    public func prune(provider: String, keepingNewest maxEntries: Int, under root: URL? = nil) {
+        let prefix = root.map { $0.path.hasSuffix("/") ? $0.path : $0.path + "/" }
         lock.lock()
         defer { lock.unlock() }
         loadIfNeededLocked()
 
         let manager = FileManager.default
-        var mine = entries.filter { $0.key.provider == provider }
+        var mine = entries.filter { key, _ in
+            key.provider == provider && (prefix.map { key.path.hasPrefix($0) } ?? true)
+        }
 
         for key in mine.keys where !manager.fileExists(atPath: key.path) {
             removeLocked(key)

@@ -180,6 +180,31 @@ private func testEvictionsPersistAsTombstones() throws {
     )
 }
 
+private func testAccountPruningStaysWithinItsFolder() throws {
+    let root = try makeTempRoot("account-pruning")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let account = root.appendingPathComponent("projects", isDirectory: true)
+    let cache = TelemetryParseCache(filename: "cache.jsonl", directory: root)
+    let paths = ["projects-other/a", "projects/old", "projects/nested/recent", "projects/deleted", "projects-other/offline"]
+    for (index, relative) in paths.enumerated() {
+        let url = root.appendingPathComponent(relative)
+        if index < 3 {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("{}".utf8).write(to: url)
+        }
+        cache.store([index], provider: "claude", path: url.path, modifiedAt: modifiedAt.addingTimeInterval(Double(index)), size: 2)
+    }
+    cache.persist()
+    cache.prune(provider: "claude", keepingNewest: 1, under: account)
+    cache.persist()
+    let reader = TelemetryParseCache(filename: "cache.jsonl", directory: root)
+    for (index, relative) in paths.enumerated() {
+        let value = reader.value([Int].self, provider: "claude", path: root.appendingPathComponent(relative).path,
+                                 modifiedAt: modifiedAt.addingTimeInterval(Double(index)), size: 2)
+        try expectEqual(value, [1, 3].contains(index) ? nil : [index], "Scoped eviction of \(relative)")
+    }
+}
+
 private func testSupersededLinesAreCompacted() throws {
     let root = try makeTempRoot("compact")
     defer { try? FileManager.default.removeItem(at: root) }
@@ -464,6 +489,7 @@ private enum StorageCacheTestRunner {
         try testUnchangedFilesAreServedAcrossInstances()
         try testPersistAppendsOnlyChangedEntries()
         try testEvictionsPersistAsTombstones()
+        try testAccountPruningStaysWithinItsFolder()
         try testSupersededLinesAreCompacted()
         try testLegacyWholeFileCacheIsImported()
         try testOldFormatVersionIsDiscarded()
