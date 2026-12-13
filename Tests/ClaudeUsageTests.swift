@@ -440,28 +440,33 @@ private func testClaudeJSONLReaderStreamsAcrossChunkBoundaries() throws {
     defer { try? FileManager.default.removeItem(at: directory) }
 
     let url = directory.appendingPathComponent("session.jsonl")
+    let padding = String(repeating: "x", count: 3 * 4096 + 91)
     let payload = [
+        #"{"timestamp":"2026-05-16T01:00:00Z","message":{"content":"\#(padding)"}}"#,
         """
-        {"timestamp":"2026-05-16T00:00:00Z","requestId":"r1","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":5}}}
+        {"timestamp":"2026-05-16T00:00:00Z","requestId":"r1","message":{"id":"m1","content":"\(padding)","usage":{"input_tokens":10,"output_tokens":5}}}
         """,
         """
-        {"timestamp":"2026-05-16T00:00:00Z","requestId":"r1","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":5}}}
+        {"timestamp":"2026-05-16T00:00:01Z","requestId":"r1","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":5}}}
         """,
-        """
-        {"timestamp":"2026-05-16T02:00:00Z","usage":{"input_tokens":2,"cache_read_input_tokens":3}}
-        """
+        #"{"usage": "noise", "timestamp":"2026-05-16T00:00:02Z"}"#,
+        #"{"usage":{"input_tokens":0},"timestamp":"2026-05-16T00:00:03Z"}"#,
+        #"{"text":"\#(padding)","timestamp":"2026-05-16T02:00:00Z","us\u0061ge":{"input_tokens":2,"cache_read_input_tokens":3}}"#
     ].joined(separator: "\n")
     try payload.write(to: url, atomically: true, encoding: .utf8)
 
     let formatter = ISO8601DateFormatter()
+    var timestampCount = 0
     let records = try ClaudeJSONLUsageRecordReader.readUsageRecords(
         from: url,
-        chunkSize: 32,
+        chunkSize: 4096,
         parseTimestamp: { value in
-            value.flatMap(formatter.date(from:))
+            timestampCount += 1
+            return value.flatMap(formatter.date(from:))
         }
     )
 
+    try expectEqual(timestampCount, 3, "only positive usage rows need date parsing")
     try expectEqual(records.count, 2, "duplicate lines should be deduped")
     try expectEqual(records[0].tokens, 15, "nested usage token total")
     try expectEqual(records[1].tokens, 5, "top-level usage token total")
@@ -477,20 +482,27 @@ private func testClaudeJSONLReaderBoundsOversizedTranscriptsToTail() throws {
     let url = directory.appendingPathComponent("oversized.jsonl")
     let oldRecord = #"{"timestamp":"2026-05-01T00:00:00Z","usage":{"input_tokens":99}}"#
     let recentRecord = #"{"timestamp":"2026-05-16T04:00:00Z","usage":{"output_tokens":7}}"#
-    let payload = oldRecord + "\n" + String(repeating: "x", count: 4_096) + "\n" + recentRecord
+    let payload = oldRecord + "\n" + String(repeating: "x", count: 16_384) + "\n" + recentRecord
     try payload.write(to: url, atomically: true, encoding: .utf8)
 
     let formatter = ISO8601DateFormatter()
     let records = try ClaudeJSONLUsageRecordReader.readUsageRecords(
         from: url,
-        chunkSize: 31,
-        maxBytes: 256,
+        chunkSize: 4096,
+        maxBytes: 12_288,
         parseTimestamp: { value in value.flatMap(formatter.date(from:)) }
     )
 
     try expectEqual(records.count, 1, "bounded reader should parse only complete records in the tail")
     try expectEqual(records[0].tokens, 7, "bounded reader should retain the latest usage record")
     try expectEqual(records[0].timestamp, makeDate("2026-05-16T04:00:00Z"), "bounded reader latest timestamp")
+
+    let exactTail = try ClaudeJSONLUsageRecordReader.readUsageRecords(
+        from: url,
+        maxBytes: recentRecord.utf8.count,
+        parseTimestamp: { $0.flatMap(formatter.date(from:)) }
+    )
+    try expectEqual(exactTail.map(\.tokens), [7], "the tail starts on a complete usage row")
 }
 
 private func testClaudeHeatmapHistoryPreservesUnscannedBuckets() throws {

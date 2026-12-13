@@ -26,35 +26,22 @@ struct ClaudeJSONLUsageRecordReader {
         let endOffset = try handle.seekToEnd()
         let byteLimit = maxBytes.map { UInt64(max(1, $0)) }
         let startOffset = byteLimit.map { endOffset > $0 ? endOffset - $0 : 0 } ?? 0
-        try handle.seek(toOffset: startOffset)
+        try handle.seek(toOffset: startOffset > 0 ? startOffset - 1 : 0)
 
         var records: [ClaudeUsageRecord] = []
         var seenUsageKeys = Set<String>()
-        var buffer = Data()
+        var partialLine = Data()
         let readSize = max(4096, chunkSize)
         var discardLeadingPartialLine = startOffset > 0
 
-        while let chunk = try handle.read(upToCount: readSize), !chunk.isEmpty {
-            buffer.append(chunk)
-            if discardLeadingPartialLine {
-                guard let newline = buffer.firstIndex(of: 0x0A) else {
-                    continue
-                }
-                buffer.removeSubrange(buffer.startIndex...newline)
-                discardLeadingPartialLine = false
-            }
-            consumeCompleteLines(
-                from: &buffer,
-                records: &records,
-                seenUsageKeys: &seenUsageKeys,
-                parseTimestamp: parseTimestamp
-            )
+        func readChunk() throws -> Data? {
+            try autoreleasepool { try handle.read(upToCount: readSize) }
         }
 
-        if !discardLeadingPartialLine, !buffer.isEmpty {
+        func consume(_ line: Data) {
             autoreleasepool {
                 appendUsageRecord(
-                    from: buffer,
+                    from: line,
                     records: &records,
                     seenUsageKeys: &seenUsageKeys,
                     parseTimestamp: parseTimestamp
@@ -62,33 +49,42 @@ struct ClaudeJSONLUsageRecordReader {
             }
         }
 
+        while let chunk = try readChunk(), !chunk.isEmpty {
+            var start = chunk.startIndex
+            while let newline = nextNewline(in: chunk[start...]) {
+                if discardLeadingPartialLine {
+                    discardLeadingPartialLine = false
+                } else if partialLine.isEmpty {
+                    consume(chunk[start..<newline])
+                } else {
+                    partialLine.append(chunk[start..<newline])
+                    consume(partialLine)
+                    partialLine = Data()
+                }
+                start = chunk.index(after: newline)
+            }
+            if !discardLeadingPartialLine, start < chunk.endIndex {
+                partialLine.append(chunk[start...])
+            }
+        }
+        if !partialLine.isEmpty { consume(partialLine) }
         return records
     }
 
-    private static func consumeCompleteLines(
-        from buffer: inout Data,
-        records: inout [ClaudeUsageRecord],
-        seenUsageKeys: inout Set<String>,
-        parseTimestamp: (String?) -> Date?
-    ) {
-        var lineStart = buffer.startIndex
-
-        while lineStart < buffer.endIndex,
-              let newline = buffer[lineStart..<buffer.endIndex].firstIndex(of: 0x0A) {
-            let lineData = Data(buffer[lineStart..<newline])
-            autoreleasepool {
-                appendUsageRecord(
-                    from: lineData,
-                    records: &records,
-                    seenUsageKeys: &seenUsageKeys,
-                    parseTimestamp: parseTimestamp
-                )
-            }
-            lineStart = buffer.index(after: newline)
+    private static func nextNewline(in slice: Data) -> Data.Index? {
+        slice.withUnsafeBytes { bytes in
+            guard let start = bytes.baseAddress, let newline = memchr(start, 0x0A, bytes.count) else { return nil }
+            return slice.startIndex + start.distance(to: newline)
         }
+    }
 
-        if lineStart > buffer.startIndex {
-            buffer.removeSubrange(buffer.startIndex..<lineStart)
+    private static func mayContainUsage(_ line: Data) -> Bool {
+        line.withUnsafeBytes { bytes in
+            guard let start = bytes.baseAddress else { return false }
+            func contains(_ text: StaticString) -> Bool {
+                memmem(start, bytes.count, text.utf8Start, text.utf8CodeUnitCount) != nil
+            }
+            return contains(#""usage""#) || contains(#"\u"#) || bytes.prefix(4).contains(0)
         }
     }
 
@@ -98,17 +94,14 @@ struct ClaudeJSONLUsageRecordReader {
         seenUsageKeys: inout Set<String>,
         parseTimestamp: (String?) -> Date?
     ) {
-        guard !lineData.isEmpty,
-              let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-              let timestamp = parseTimestamp(json["timestamp"] as? String) else {
-            return
-        }
+        guard mayContainUsage(lineData),
+              let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else { return }
 
         let usageObject = (json["usage"] as? [String: Any]) ?? (json["message"] as? [String: Any])?["usage"] as? [String: Any]
         guard let usageObject else { return }
 
         let tokens = tokenCount(from: usageObject)
-        guard tokens > 0 else { return }
+        guard tokens > 0, let timestamp = parseTimestamp(json["timestamp"] as? String) else { return }
 
         // One assistant message spanning several content blocks is written as
         // one row per block, and every row repeats the SAME usage object — a
