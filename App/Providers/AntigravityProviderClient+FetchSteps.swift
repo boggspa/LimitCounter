@@ -12,7 +12,7 @@ import Foundation
 
 extension AntigravityProviderClient {
 
-    func signInData(for access: AntigravitySessionAccess) async throws -> Data {
+    func signInData(for access: AntigravitySessionAccess, userInitiated: Bool) async throws -> Data {
         let tokenFileURL = access.tokenFileURL
         if FileManager.default.fileExists(atPath: tokenFileURL.path) {
             let values = try tokenFileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
@@ -32,10 +32,15 @@ extension AntigravityProviderClient {
         }
 
         #if os(macOS)
-        switch await ClaudeCodeSecurityToolReader.read(
-            service: AntigravityCLISignIn.keychainService,
-            account: AntigravityCLISignIn.keychainAccount
-        ) {
+        let service = AntigravityCLISignIn.keychainService
+        let account = AntigravityCLISignIn.keychainAccount
+        let outcome = try await Self.readKeychainSignIn(
+            userInitiated: userInitiated,
+            inspection: ClaudeCodeKeychainAccessInspector.inspect(service: service, account: account),
+            readSilently: { ClaudeKeychainStore.readData(service: service, account: account, interactive: false) },
+            readWithTool: { await ClaudeCodeSecurityToolReader.read(service: service, account: account) }
+        )
+        switch outcome {
         case .payload(let payload):
             guard let data = AntigravityCLISignIn.sessionData(fromKeychainPayload: payload) else {
                 throw ProviderFetchError.parsingError("The Antigravity CLI sign-in in the Keychain has an unexpected format.")
@@ -52,8 +57,33 @@ extension AntigravityProviderClient {
         throw ProviderFetchError.notConfigured
         #endif
     }
-    func fetchObservation(access: AntigravitySessionAccess) async throws -> AntigravityUsageObservation {
-        let tokenData = try await signInData(for: access)
+
+    static func readKeychainSignIn(
+        userInitiated: Bool,
+        inspection: ClaudeCodeKeychainItemInspection,
+        readSilently: () -> Data?,
+        readWithTool: () async -> ClaudeCodeSecurityToolReader.Outcome
+    ) async throws -> ClaudeCodeSecurityToolReader.Outcome {
+        let access: ClaudeCodeKeychainItemAccess
+        switch inspection {
+        case .found(let inspected): access = inspected
+        case .notFound where !userInitiated: return .itemNotFound
+        case .notFound, .failed: access = .unknown
+        }
+        if access.thisApp == .trusted || access.securityTool != .trusted,
+           let payload = readSilently() {
+            return .payload(payload)
+        }
+        guard access.securityTool == .trusted || userInitiated else {
+            throw ProviderFetchError.credentialExpired(
+                "Antigravity’s Keychain sign-in needs approval. Click Refresh to allow access."
+            )
+        }
+        return await readWithTool()
+    }
+
+    func fetchObservation(access: AntigravitySessionAccess, userInitiated: Bool) async throws -> AntigravityUsageObservation {
+        let tokenData = try await signInData(for: access, userInitiated: userInitiated)
         let oauthSession: AntigravityOAuthSession
         do {
             oauthSession = try AntigravityOAuthSessionParser.parse(tokenData)

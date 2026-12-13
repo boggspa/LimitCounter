@@ -99,7 +99,7 @@ nonisolated extension ClaudeKeychainStore {
     }
     /// One `SecItemCopyMatching` for the item's data. A non-interactive read
     /// fails with `errSecInteractionNotAllowed` where macOS would have asked.
-    static func readData(service: String, interactive: Bool) -> Data? {
+    static func readData(service: String, account: String = ClaudeKeychainStore.account, interactive: Bool) -> Data? {
         var query: [String: Any] = [
             kSecClass as String:       kSecClassGenericPassword,
             kSecAttrService as String: service,

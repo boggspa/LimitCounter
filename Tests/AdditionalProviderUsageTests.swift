@@ -340,8 +340,8 @@ private func testAntigravityRefreshesEachAccountOnEverySync() async throws {
 
     remainingBySession["Bearer fixture-primary"] = 0.6
     remainingBySession["Bearer fixture-secondary"] = 0.1
-    let primaryRefreshed = try await client.fetchSnapshot(credentials: primary)
-    let secondaryRefreshed = try await client.fetchSnapshot(credentials: secondary)
+    let primaryRefreshed = try await client.fetchSnapshot(credentials: primary, userInitiated: false)
+    let secondaryRefreshed = try await client.fetchSnapshot(credentials: secondary, userInitiated: true)
     try expectClose(weeklyUsed(primaryRefreshed), 40, "The next sync reads the new primary quota")
     try expectClose(weeklyUsed(secondaryRefreshed), 90, "The next sync reads the new secondary quota")
     try expectEqual(quotaRequests["Bearer fixture-primary"], 2, "One primary quota request per sync")
@@ -604,6 +604,55 @@ private func testAntigravityDecodesKeychainSignIn() throws {
         AntigravityCLISignIn.sessionData(fromKeychainPayload: Data("not-a-sign-in".utf8)) == nil,
         "Unknown keychain payloads are rejected"
     )
+}
+
+private func testAntigravityBackgroundKeychainReadsDoNotRequestApproval() async throws {
+    let toolPayload = Data("fixture-tool".utf8)
+    let appPayload = Data("fixture-app".utf8)
+    var routes: [String] = []
+    func read(
+        _ inspection: ClaudeCodeKeychainItemInspection,
+        manual: Bool = false,
+        silentResult: Data? = nil
+    ) async throws -> ClaudeCodeSecurityToolReader.Outcome {
+        routes.removeAll()
+        return try await AntigravityProviderClient.readKeychainSignIn(
+            userInitiated: manual,
+            inspection: inspection,
+            readSilently: { routes.append("silent"); return silentResult },
+            readWithTool: { routes.append("tool"); return .payload(toolPayload) }
+        )
+    }
+
+    let toolOnly = ClaudeCodeKeychainItemAccess(securityTool: .trusted, thisApp: .untrusted)
+    let toolResult = try await read(.found(toolOnly))
+    try expectEqual(toolResult, .payload(toolPayload), "the CLI's trusted reader still works during normal sync")
+    try expectEqual(routes, ["tool"], "do not attempt a redundant read by the app")
+
+    let both = ClaudeCodeKeychainItemAccess(securityTool: .trusted, thisApp: .trusted)
+    let silentResult = try await read(.found(both), silentResult: appPayload)
+    try expectEqual(silentResult, .payload(appPayload), "use silent in-process access when available")
+    try expectEqual(routes, ["silent"], "no subprocess for a successful in-process read")
+    _ = try await read(.found(both))
+    try expectEqual(routes, ["silent", "tool"], "a trusted tool can recover a failed silent read")
+
+    let neither = ClaudeCodeKeychainItemAccess(securityTool: .untrusted, thisApp: .untrusted)
+    let uncertain: [ClaudeCodeKeychainItemInspection] = [.found(neither), .found(.unknown), .failed(-25308)]
+    for inspection in uncertain {
+        do {
+            _ = try await read(inspection)
+            throw AdditionalProviderTestError.failure("an unverified tool must never run in a background refresh")
+        } catch ProviderFetchError.credentialExpired(let message) {
+            try expect(message.contains("Refresh"), "explain how to approve access")
+        }
+        try expectEqual(routes, ["silent"], "only a no-UI query is allowed in the background")
+        let explicit = try await read(inspection, manual: true)
+        try expectEqual(explicit, .payload(toolPayload), "a user can still approve the CLI's reader")
+        try expectEqual(routes, ["silent", "tool"], "explicit refresh tries the silent read before asking")
+    }
+    let missing = try await read(.notFound)
+    try expectEqual(missing, .itemNotFound, "a missing sign-in is distinct from an unapproved one")
+    try expect(routes.isEmpty, "a missing item needs no background password read")
 }
 
 private func testAntigravityKeychainSignInIsOnlyForTheDefaultFolder() throws {
@@ -4374,6 +4423,7 @@ private enum AdditionalProviderUsageTestRunner {
         try testAntigravityParsesFractionalSecondResetTimes()
         try testAntigravityParsesOfficialOAuthEnvelope()
         try testAntigravityDecodesKeychainSignIn()
+        try await testAntigravityBackgroundKeychainReadsDoNotRequestApproval()
         try testAntigravityKeychainSignInIsOnlyForTheDefaultFolder()
         try testAntigravityImportAcceptsOfficialCLIDataFolder()
         try testMistralCatalogueRatesAndCharsEstimate()
