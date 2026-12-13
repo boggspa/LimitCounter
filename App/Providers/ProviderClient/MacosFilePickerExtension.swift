@@ -35,7 +35,7 @@ public extension CredentialImportService {
                 case .grok:
                     return "Select your ~/.grok folder so Limit Counter can run /usage locally."
                 case .antigravity:
-                    return "Select ~/.gemini/antigravity-cli. Limit Counter reads the official CLI session and requests Antigravity quota summary on a 4→7→16→3→21 minute loop (manual refresh is immediate)."
+                    return "Select ~/.gemini/antigravity-cli so Limit Counter can use your CLI sign-in to check Antigravity quota automatically."
                 case .mistral:
                     return "Select ~/.vibe so Limit Counter can estimate Vibe spend from session metadata and message lengths."
                 case .meta:

@@ -502,7 +502,7 @@ extension ProviderCredentialView {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if providerID == .antigravity {
-                    Text("After granting access, Limit Counter reads the official CLI session and requests Antigravity 5-hour and 7-day quota windows on a looping cadence: 4m → 7m → 16m → 3m → 21m. Manual refresh always fetches immediately. Background refreshes never send model prompts.")
+                    Text("Limit Counter uses your CLI sign-in to check Antigravity’s 5-hour and 7-day quotas whenever your other meters refresh. These checks never send model prompts.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

@@ -78,7 +78,7 @@ extension ProviderID {
         case .grok:
             return "Reads the Grok CLI quota and activity from a user-granted `~/.grok` folder. Keep legacy Grok plans here; use X for the unified allowance shared with Cursor and Grok Bot."
         case .antigravity:
-            return "Reads an explicitly granted Antigravity CLI session and requests the official 5-hour and 7-day quota summary on a looping cadence (4m → 7m → 16m → 3m → 21m), or immediately on manual refresh."
+            return "Uses the Antigravity CLI session you grant to refresh 5-hour and 7-day quotas automatically with your other meters."
         case .mistral:
             return "Estimates Vibe spend under `~/.vibe` TaskWraith-style (unique payload chars÷4 × catalogue rates). The Vibe Code budget can be entered manually, or supplied by an Enterprise Admin API key."
         case .deepseek:
@@ -195,7 +195,7 @@ extension ProviderID {
         case .grok:
             return "Runs only the local Grok CLI `/usage` command against the `~/.grok` folder you grant. No prompts are sent and no xAI credentials are extracted."
         case .antigravity:
-            return "Reads only the official CLI OAuth session file from the folder you grant, then requests quota summary on a 4→7→16→3→21 minute loop (or immediately on manual refresh). It does not send model prompts or read browser data."
+            return "Reads the CLI sign-in from the folder you grant. If the default folder has no sign-in file, Limit Counter checks the macOS Keychain. Quota checks never send model prompts or read browser data."
         case .mistral:
             return "Reads Vibe `meta.json` and estimates character lengths from `messages.jsonl` (content is not stored) from a folder you grant. Admin keys and manual billing anchors are stored in Keychain."
         case .deepseek:

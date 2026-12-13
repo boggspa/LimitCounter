@@ -116,7 +116,7 @@ extension ProviderSetupPolicy {
         case .kimi:
             return "Select the folder in the macOS picker so Limit Counter receives persistent read/write access for Kimi's rotating OAuth session."
         case .antigravity:
-            return "Grant read-only access to `~/.gemini/antigravity-cli`. Limit Counter requests the Antigravity quota summary on a 4→7→16→3→21 minute loop (or immediately on manual refresh)."
+            return "Grant read-only access to `~/.gemini/antigravity-cli`. Antigravity quota refreshes automatically with your other meters."
         case .mistral:
             return "Grant access to `~/.vibe`. Limit Counter estimates Vibe spend TaskWraith-style from `meta.json` plus character lengths in `messages.jsonl` (content is not stored)."
         case .meta:
