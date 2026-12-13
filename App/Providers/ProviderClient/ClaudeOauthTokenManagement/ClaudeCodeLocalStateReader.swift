@@ -28,12 +28,6 @@ struct ClaudeCodeLocalStateReader: @unchecked Sendable {
     static let maxTranscriptBytesPerFile: Int? = nil
     static let parseCacheProvider = "claude"
 
-    static let iso8601WithFractionalSeconds: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
     init(fileManager: FileManager) {
         self.fileManager = fileManager
     }

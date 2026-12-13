@@ -148,13 +148,7 @@ extension ClaudeCodeLocalStateReader {
         return records
     }
     func parseTimestamp(_ string: String?) -> Date? {
-        guard let string else { return nil }
-        if let date = Self.iso8601WithFractionalSeconds.date(from: string) {
-            return date
-        }
-        let fallback = ISO8601DateFormatter()
-        fallback.formatOptions = [.withInternetDateTime]
-        return fallback.date(from: string)
+        string.flatMap(ISO8601Timestamp.date(from:))
     }
     func countFiles(in directoryURL: URL, matchingExtension pathExtension: String) -> Int? {
         guard let contents = try? fileManager.contentsOfDirectory(

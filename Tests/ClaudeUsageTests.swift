@@ -93,6 +93,82 @@ private func testClaudeHeatmapBucketingRetainsFullWindow() throws {
     try expectEqual(events.map(\.timestamp).min(), oldestExpectedDay, "oldest retained bucket")
 }
 
+private func testClaudeLocalSnapshotCountsForksOnceAcrossWindowsAndBuckets() throws {
+    let manager = FileManager.default
+    let root = manager.temporaryDirectory.appendingPathComponent("claude-fold-\(UUID().uuidString)", isDirectory: true)
+    let projects = root.appendingPathComponent("projects", isDirectory: true)
+    try manager.createDirectory(at: projects, withIntermediateDirectories: true)
+    defer { try? manager.removeItem(at: root) }
+
+    let latest = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970) - 7200)
+    let formatter = ISO8601DateFormatter()
+    func row(_ call: String, daysAgo: Int, tokens: Int) -> String {
+        let date = formatter.string(from: latest.addingTimeInterval(-Double(daysAgo) * 86_400))
+        return #"{"timestamp":"\#(date)","requestId":"\#(call)","message":{"id":"m","usage":{"input_tokens":\#(tokens)}}}"#
+    }
+    let newest = projects.appendingPathComponent("resumed.jsonl")
+    let original = projects.appendingPathComponent("original.jsonl")
+    try [
+        row("shared", daysAgo: 2, tokens: 11),
+        row("new-a", daysAgo: 0, tokens: 2),
+        row("new-b", daysAgo: 0, tokens: 5).replacingOccurrences(of: "Z\"", with: ".125Z\""),
+        row("archived", daysAgo: 37, tokens: 100)
+    ].joined(separator: "\n").write(to: newest, atomically: true, encoding: .utf8)
+    try [
+        row("shared", daysAgo: 2, tokens: 11),
+        row("week", daysAgo: 2, tokens: 13),
+        row("month", daysAgo: 9, tokens: 17),
+        row("heatmap", daysAgo: 32, tokens: 19)
+    ].joined(separator: "\n").write(to: original, atomically: true, encoding: .utf8)
+    try manager.setAttributes([.modificationDate: latest.addingTimeInterval(-60)], ofItemAtPath: original.path)
+
+    let reader = ClaudeCodeLocalStateReader(fileManager: manager)
+    for _ in 0..<2 {
+        let snapshot = try reader.loadSnapshot(rootURL: root)
+        try expectEqual(snapshot.windows.first { $0.windowKind == .session }?.used, 118, "entire newest session, even before heatmap retention")
+        try expectEqual(snapshot.windows.first { $0.windowKind == .weekly }?.used, 31, "weekly estimate counts forked calls once")
+        try expectEqual(snapshot.stats.prefix(3).map(\.value), [7, 31, 48], "one-day, seven-day and thirty-day totals")
+        try expectEqual(snapshot.events.compactMap(\.tokens), [7, 24, 17, 19], "two-hour buckets in descending order over 35 days")
+        try expectEqual(snapshot.fetchedAt, latest.addingTimeInterval(0.125), "most recent activity preserves fractional seconds")
+    }
+}
+
+private func testClaudeScanLeavesOtherProfilesCachedWhenOffline() throws {
+    let manager = FileManager.default
+    let root = manager.temporaryDirectory.appendingPathComponent("claude-profiles-\(UUID().uuidString)", isDirectory: true)
+    let first = root.appendingPathComponent("first", isDirectory: true)
+    let second = root.appendingPathComponent("second", isDirectory: true)
+    try manager.createDirectory(at: first, withIntermediateDirectories: true)
+    defer { try? manager.removeItem(at: root) }
+    try manager.createDirectory(at: second, withIntermediateDirectories: true)
+    let row = #"{"timestamp":"2026-05-16T00:00:00Z","usage":{"output_tokens":7}}"#
+    let file = first.appendingPathComponent("session.jsonl")
+    try row.write(to: file, atomically: true, encoding: .utf8)
+    try row.write(to: second.appendingPathComponent("session.jsonl"), atomically: true, encoding: .utf8)
+    let expired = second.appendingPathComponent("removed.jsonl")
+    try row.write(to: expired, atomically: true, encoding: .utf8)
+    let reader = ClaudeCodeLocalStateReader(fileManager: manager)
+    _ = try reader.loadSnapshot(rootURL: first)
+    _ = try reader.loadSnapshot(rootURL: second)
+    guard let offlineFile = reader.discoverTranscriptURLs(in: first).first,
+          let removedFile = reader.discoverTranscriptURLs(in: second).first(where: { $0.url.lastPathComponent == expired.lastPathComponent }) else {
+        throw TestError.failure("missing fixture transcript")
+    }
+    func cached(_ info: ClaudeTranscriptInfo) -> [Double]? {
+        TelemetryParseCache.shared.value(
+            [ClaudeUsageRecord].self, provider: ClaudeCodeLocalStateReader.parseCacheProvider,
+            path: info.url.path, modifiedAt: info.modificationDate, size: row.utf8.count
+        )?.map(\.tokens)
+    }
+    try expectEqual(cached(offlineFile), [7], "the first profile has cached records before going offline")
+    try expectEqual(cached(removedFile), [7], "the second profile has cached records before removal")
+    try manager.moveItem(at: first, to: root.appendingPathComponent("offline"))
+    try manager.removeItem(at: expired)
+    _ = try reader.loadSnapshot(rootURL: second)
+    try expectEqual(cached(offlineFile), [7], "a scan of another profile cannot evict an offline profile's records")
+    try expectEqual(cached(removedFile), nil, "the active profile still prunes deleted transcripts")
+}
+
 private func testClaudeFableWindowWithoutResetStillDisplays() throws {
     let window = ClaudeOAuthModelWindowMapper.quotaWindow(
         label: "Fable",
@@ -1414,6 +1490,8 @@ private enum ClaudeUsageTestRunner {
         try await testSlowSubscriptionDoesNotBlockConsoleSpend()
         try await testAPIReportingCacheChangesMonth()
         try testClaudeHeatmapBucketingRetainsFullWindow()
+        try testClaudeLocalSnapshotCountsForksOnceAcrossWindowsAndBuckets()
+        try testClaudeScanLeavesOtherProfilesCachedWhenOffline()
         try testClaudeFableWindowWithoutResetStillDisplays()
         try testClaudeMissingFableWindowDoesNotDisplay()
         try testClaudeFableWindowFromWeeklyScopedLimit()

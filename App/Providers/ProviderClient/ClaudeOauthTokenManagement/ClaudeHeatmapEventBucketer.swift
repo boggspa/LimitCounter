@@ -13,6 +13,33 @@ import Darwin
 
 struct ClaudeHeatmapEventBucketer {
     static let defaultRetentionDays = 35
+    let horizon: Date
+    private let calendar: Calendar
+    private var tokenTotals: [ClaudeHeatmapBucketKey: Double] = [:]
+
+    init(now: Date, calendar: Calendar = .current, retentionDays: Int = defaultRetentionDays) {
+        self.calendar = calendar
+        horizon = now.addingTimeInterval(-Double(retentionDays) * 24 * 60 * 60)
+    }
+
+    mutating func add(timestamp: Date, tokens: Double) {
+        guard timestamp >= horizon else { return }
+        let key = ClaudeHeatmapBucketKey(date: timestamp, calendar: calendar)
+        tokenTotals[key, default: 0] += tokens
+    }
+
+    var events: [UsageEvent] {
+        tokenTotals.compactMap { key, tokens -> UsageEvent? in
+            guard tokens > 0 else { return nil }
+            return UsageEvent(
+                timestamp: key.bucketStart(calendar: calendar),
+                tokens: tokens,
+                model: "Claude",
+                type: .bucket
+            )
+        }
+        .sorted { $0.timestamp > $1.timestamp }
+    }
 
     static func events(
         from records: [ClaudeUsageRecord],
@@ -20,14 +47,11 @@ struct ClaudeHeatmapEventBucketer {
         calendar: Calendar = .current,
         retentionDays: Int = defaultRetentionDays
     ) -> [UsageEvent] {
-        bucketing(
-            records.map {
-                UsageEvent(timestamp: $0.timestamp, tokens: $0.tokens, model: "Claude", type: .bucket)
-            },
-            now: now,
-            calendar: calendar,
-            retentionDays: retentionDays
-        )
+        var buckets = Self(now: now, calendar: calendar, retentionDays: retentionDays)
+        for record in records {
+            buckets.add(timestamp: record.timestamp, tokens: record.tokens)
+        }
+        return buckets.events
     }
 
     /// Folds arbitrary usage events onto the same 2-hour grid the transcript
@@ -39,26 +63,11 @@ struct ClaudeHeatmapEventBucketer {
         calendar: Calendar = .current,
         retentionDays: Int = defaultRetentionDays
     ) -> [UsageEvent] {
-        let horizon = now.addingTimeInterval(-Double(retentionDays) * 24 * 60 * 60)
-        var tokenTotals: [ClaudeHeatmapBucketKey: Double] = [:]
-        var bucketStarts: [ClaudeHeatmapBucketKey: Date] = [:]
-
-        for event in events where event.timestamp >= horizon {
-            let key = ClaudeHeatmapBucketKey(date: event.timestamp, calendar: calendar)
-            tokenTotals[key, default: 0] += event.tokens ?? 0
-            bucketStarts[key] = key.bucketStart(calendar: calendar)
+        var buckets = Self(now: now, calendar: calendar, retentionDays: retentionDays)
+        for event in events {
+            buckets.add(timestamp: event.timestamp, tokens: event.tokens ?? 0)
         }
-
-        return tokenTotals.compactMap { key, tokens in
-            guard let bucketStart = bucketStarts[key], tokens > 0 else { return nil }
-            return UsageEvent(
-                timestamp: bucketStart,
-                tokens: tokens,
-                model: "Claude",
-                type: .bucket
-            )
-        }
-        .sorted { $0.timestamp > $1.timestamp }
+        return buckets.events
     }
 }
 

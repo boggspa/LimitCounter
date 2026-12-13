@@ -21,7 +21,8 @@ extension ClaudeCodeLocalStateReader {
             throw ProviderFetchError.notConfigured
         }
 
-        let transcriptInfos = discoverTranscriptURLs(in: projectsExists ? projectsRoot : rootURL)
+        let transcriptRoot = projectsExists ? projectsRoot : rootURL
+        let transcriptInfos = autoreleasepool { discoverTranscriptURLs(in: transcriptRoot) }
         guard !transcriptInfos.isEmpty else {
             throw ProviderFetchError.notConfigured
         }
@@ -30,8 +31,8 @@ extension ClaudeCodeLocalStateReader {
         let dayStart = now.addingTimeInterval(-24 * 60 * 60)
         let weekStart = now.addingTimeInterval(-7 * 24 * 60 * 60)
         let monthStart = now.addingTimeInterval(-30 * 24 * 60 * 60)
-        let heatmapStart = now.addingTimeInterval(-Double(ClaudeHeatmapEventBucketer.defaultRetentionDays) * 24 * 60 * 60)
-        let recentTranscriptInfos = transcriptInfos.filter { $0.modificationDate >= heatmapStart }
+        var heatmap = ClaudeHeatmapEventBucketer(now: now)
+        let recentTranscriptInfos = transcriptInfos.filter { $0.modificationDate >= heatmap.horizon }
         let eligibleInfos = recentTranscriptInfos.isEmpty ? [transcriptInfos[0]] : recentTranscriptInfos
         let scanInfos = plannedTranscriptScan(from: eligibleInfos)
         let byteBudget = Self.maxTranscriptBytesPerFile.map { "max \($0 / 1024) KB each" } ?? "whole file"
@@ -40,15 +41,13 @@ extension ClaudeCodeLocalStateReader {
                 + "(\(byteBudget))"
         )
 
-        var latestSessionURL: URL?
         var latestSessionDate = Date.distantPast
-        var currentSessionTokens: Double = 0
+        var currentSessionTokens: Double?
         var dayTokens: Double = 0
         var weekTokens: Double = 0
         var monthTokens: Double = 0
         var latestActivity = Date.distantPast
-        var heatmapRecords: [ClaudeUsageRecord] = []
-        let metadata = loadMetadata(rootURL: rootURL)
+        let metadata = autoreleasepool { loadMetadata(rootURL: rootURL) }
 
         // Resuming or forking a chat rewrites the whole prior transcript into a
         // new file, so the same API call legitimately appears in several of
@@ -58,51 +57,39 @@ extension ClaudeCodeLocalStateReader {
 
         // Bounded to the transcripts actually in the scan window; chats that
         // rotate out of it stop being looked up.
+        let canonicalPath = try? transcriptRoot.resourceValues(forKeys: [.canonicalPathKey]).canonicalPath
         TelemetryParseCache.shared.prune(
             provider: Self.parseCacheProvider,
-            keepingNewest: max(scanInfos.count * 2, 512)
+            keepingNewest: max(scanInfos.count * 2, 512),
+            under: canonicalPath.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? transcriptRoot
         )
 
         for transcriptInfo in scanInfos {
-            let transcriptURL = transcriptInfo.url
-            let fileDate = transcriptInfo.modificationDate
-            let allRecords = (try? readUsageRecords(from: transcriptURL)) ?? []
-            let records = allRecords.filter { record in
-                guard let identity = record.callIdentity else { return true }
-                return seenCallsAcrossTranscripts.insert(identity).inserted
-            }
-            guard !records.isEmpty else { continue }
-
-            let transcriptTokens = records.reduce(0.0) { $0 + $1.tokens }
-            if fileDate > latestSessionDate {
-                latestSessionDate = fileDate
-                latestSessionURL = transcriptURL
-                currentSessionTokens = transcriptTokens
-            }
-
-            for record in records {
-                heatmapRecords.append(record)
-
-                if record.timestamp >= dayStart {
-                    dayTokens += record.tokens
+            autoreleasepool {
+                guard let records = try? readUsageRecords(from: transcriptInfo.url) else { return }
+                var transcriptTokens = 0.0
+                for record in records {
+                    if let identity = record.callIdentity, !seenCallsAcrossTranscripts.insert(identity).inserted {
+                        continue
+                    }
+                    transcriptTokens += record.tokens
+                    latestActivity = max(latestActivity, record.timestamp)
+                    heatmap.add(timestamp: record.timestamp, tokens: record.tokens)
+                    if record.timestamp >= dayStart { dayTokens += record.tokens }
+                    if record.timestamp >= weekStart { weekTokens += record.tokens }
+                    if record.timestamp >= monthStart { monthTokens += record.tokens }
                 }
-                if record.timestamp >= weekStart {
-                    weekTokens += record.tokens
+                if transcriptTokens > 0, transcriptInfo.modificationDate > latestSessionDate {
+                    latestSessionDate = transcriptInfo.modificationDate
+                    currentSessionTokens = transcriptTokens
                 }
-                if record.timestamp >= monthStart {
-                    monthTokens += record.tokens
-                }
-            }
-
-            if let recordDate = records.map(\.timestamp).max(), recordDate > latestActivity {
-                latestActivity = recordDate
             }
         }
 
         // No-op unless this scan parsed a transcript it hadn't seen before.
         TelemetryParseCache.shared.persist()
 
-        guard latestSessionURL != nil else {
+        guard let currentSessionTokens else {
             throw ProviderFetchError.notConfigured
         }
 
@@ -240,7 +227,6 @@ extension ClaudeCodeLocalStateReader {
 
         let planName = rootURL.lastPathComponent.isEmpty ? "Claude Code" : "Claude Code"
         let fetchedAt = latestActivity > .distantPast ? latestActivity : now
-        let heatmapEvents = ClaudeHeatmapEventBucketer.events(from: heatmapRecords, now: now)
 
         return QuotaSnapshot(
             providerID: .claude,
@@ -249,7 +235,7 @@ extension ClaudeCodeLocalStateReader {
             windows: windows,
             stats: stats,
             signals: signals,
-            events: heatmapEvents,
+            events: heatmap.events,
             fetchState: .success,
             fetchedAt: fetchedAt
         )
