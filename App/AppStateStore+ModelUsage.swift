@@ -35,7 +35,7 @@ extension AppStateStore {
     }
     /// Runs independently of quota refresh, so a first historical backfill cannot
     /// block the menu bar or short-window meters. A second refresh reuses the task.
-    func refreshModelUsage() {
+    func refreshModelUsage(reads: KeychainService.RefreshReads? = nil) {
         guard modelUsageTask == nil else { return }
         modelUsageTask = Task { @MainActor in
             defer { modelUsageTask = nil; isIndexingModelUsage = false }
@@ -46,6 +46,7 @@ extension AppStateStore {
             var opened: [URL] = []
             var releases: [() -> Void] = []
             var hubAccounts: [ProviderHubAccount] = []
+            var unavailable = false
             defer {
                 for url in opened { url.stopAccessingSecurityScopedResource() }
                 for release in releases { release() }
@@ -60,7 +61,12 @@ extension AppStateStore {
                     continue
                 }
                 for account in Self.modelUsageAccounts(primaryGrant: provider) {
-                    guard let credential = analyticsKeychain.credential(for: account) else { continue }
+                    let result = reads?.lookup(account) ?? analyticsKeychain.lookup(account, interactive: true)
+                    guard case .value(let stored) = result else {
+                        unavailable = true
+                        continue
+                    }
+                    guard let credential = stored else { continue }
                     let bookmark = credential.bookmarkData ?? credential.extraFields?["bookmarkData"].flatMap { Data(base64Encoded: $0) }
                     if let bookmark {
                         var stale = false
@@ -95,23 +101,25 @@ extension AppStateStore {
                 }
             }
             roots = roots.filter { !$0.value.isEmpty }
-            // Provider Hub's own usage ledger, when the user has granted its folder.
+            // Keep Hub's existing attribution until we can resolve the account
+            // map again. A locked account must not move its usage to the primary.
             var hubFolder: URL?
-            if let scoped = ProviderHubBookmarkStore.startAccess() {
+            if !unavailable, let scoped = ProviderHubBookmarkStore.startAccess() {
                 releases.append(scoped.stop)
                 hubFolder = scoped.url
             }
             guard !roots.isEmpty || hubFolder != nil else {
-                modelUsageStatus = "Connect a provider folder in setup, or choose a local activity folder in Settings to index token history."
+                modelUsageStatus = unavailable ? "Keychain access is unavailable. Refresh to retry."
+                    : "Connect a provider folder in setup, or choose a local activity folder in Settings to index token history."
                 return
             }
             do {
                 let archive = try await ModelUsageLogScanner.shared.scan(accountRoots: roots, hubFolder: hubFolder,
-                    hubAccounts: hubAccounts) { [weak self] message in
-                    await MainActor.run { self?.modelUsageStatus = message }
+                    hubAccounts: hubAccounts) { message in
+                    await MainActor.run { [weak self] in self?.modelUsageStatus = message }
                 }
                 modelUsage = archive
-                modelUsageStatus = nil
+                modelUsageStatus = unavailable ? "Some accounts are locked. Showing their saved history." : nil
                 do { try await cloudSync.publishModelUsage(archive) }
                 catch { modelUsageSyncError = "History is saved on this Mac. iCloud analytics sync is unavailable; refresh to retry." }
             } catch {

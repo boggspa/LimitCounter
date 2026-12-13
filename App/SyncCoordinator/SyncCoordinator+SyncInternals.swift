@@ -13,9 +13,16 @@ extension SyncCoordinator {
         account: ProviderAccountKey,
         client: any ProviderClient,
         previousSnapshot: QuotaSnapshot?,
-        userInitiated: Bool
+        userInitiated: Bool,
+        reads: KeychainService.RefreshReads? = nil
     ) async -> ProviderSyncOutcome {
-        let credential = keychain.credential(for: account)
+        let result = reads?.lookup(account) ?? keychain.lookup(account, interactive: userInitiated)
+        guard case .value(let credential) = result else {
+            let snapshot = previousSnapshot ?? QuotaSnapshot(providerID: account.providerID,
+                displayName: account.providerID.snapshotDisplayName, planName: nil, windows: [], fetchState: .error)
+            return stamped(ProviderSyncOutcome(account: account, snapshot: snapshot,
+                errorMessage: "Keychain access is unavailable. Refresh to retry."), credential: nil)
+        }
         return stamped(
             await rawSyncOutcome(
                 account: account,

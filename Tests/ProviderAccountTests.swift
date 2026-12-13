@@ -1,4 +1,6 @@
 import Foundation
+import LocalAuthentication
+import Security
 
 // Pins the multi-account contract: the primary account is byte-for-byte what a
 // single-account install already stores, secondary accounts are addressed by
@@ -480,9 +482,51 @@ private func testLocalAndCloudResetAlertsShareTheirSignature() throws {
     }
 }
 
+@MainActor
+private func testRefreshReads() throws {
+    let primary = ProviderAccountKey.primary(.claude)
+    let work = ProviderAccountKey(providerID: .claude, slot: "work")
+    let silent = KeychainService.shared.readQuery(for: work, interactive: false)
+    let context = silent[kSecUseAuthenticationContext as String] as? LAContext
+    try expect(context?.interactionNotAllowed == true, "Scheduled lookups cannot request authentication")
+    try expectEqual(silent[kSecUseAuthenticationUI as String] as? String,
+                    ClaudeCodeKeychainNoUIQuery.authenticationUIFailPolicy, "Legacy login reads must also fail silently")
+    try expectEqual(silent[kSecAttrAccount as String] as? String, work.rawValue, "Scope reads to the requested account")
+    let explicit = KeychainService.shared.readQuery(for: primary, interactive: true)
+    try expect(explicit[kSecUseAuthenticationContext as String] == nil, "Explicit refresh still allows authentication")
+    try expect(explicit[kSecUseAuthenticationUI as String] == nil, "Leave foreground access policy unchanged")
+
+    var reads = 0
+    var revision: UInt64 = 0
+    let sweep = KeychainService.RefreshReads(read: { account in
+        reads += 1
+        if account == work { return .unavailable }
+        if account.isPrimary { return .value(ProviderCredential(accountIdentifier: String(revision))) }
+        return .value(nil)
+    }, revision: { _ in revision })
+    for _ in 0..<2 {
+        guard case .value(let value) = sweep.lookup(primary), value?.accountIdentifier == "0",
+              case .unavailable = sweep.lookup(work),
+              case .value(nil) = sweep.lookup(ProviderAccountKey(providerID: .claude, slot: "missing")) else {
+            throw AccountTestError.failure("Blocked and missing accounts must remain distinct")
+        }
+    }
+    try expectEqual(reads, 3, "Quota and history share one lookup per account")
+    _ = sweep.lookup(primary)
+    revision += 1
+    guard case .value(let changed) = sweep.lookup(primary), changed?.accountIdentifier == "1" else {
+        throw AccountTestError.failure("A credential changed during refresh must not be reused")
+    }
+    sweep.finish()
+    _ = sweep.lookup(primary)
+    _ = sweep.lookup(primary)
+    try expectEqual(reads, 7, "Late history work cannot retain credentials after quota sync finishes")
+}
+
 @main
 private enum ProviderAccountTestRunner {
     static func main() async throws {
+        try await MainActor.run { try testRefreshReads() }
         try testAccountKeyRawValueRoundTrip()
         try testProvidersThatSupportAccounts()
         try testLegacySnapshotDecodesAsPrimary()

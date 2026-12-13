@@ -70,14 +70,15 @@ extension AppStateStore {
         guard !isSyncing else { return }
         isSyncing = true
         defer { isSyncing = false }
-        refreshModelUsage()
-
         #if os(macOS)
-        await syncCoordinator.syncAll(userInitiated: userInitiated) { [weak self] progressiveSnapshots, progressiveErrors in
+        let reads = analyticsKeychain.refreshReads(userInitiated: userInitiated)
+        refreshModelUsage(reads: reads)
+        await syncCoordinator.syncAll(userInitiated: userInitiated, reads: reads) { [weak self] progressiveSnapshots, progressiveErrors in
             guard let self else { return }
             snapshots = progressiveSnapshots.isEmpty ? Self.initialSnapshots : progressiveSnapshots
             syncErrors = progressiveErrors
         }
+        reads.finish()
         let loaded = store.loadSnapshots()
         snapshots = loaded.isEmpty ? Self.initialSnapshots : loaded
         lastSyncDate = syncCoordinator.lastSyncDate
@@ -91,6 +92,7 @@ extension AppStateStore {
             scheduleCloudPublish(loaded)
         }
         #else
+        refreshModelUsage()
         _ = await CloudSnapshotBackgroundRefresher.refreshFromCloudKit()
         let loaded = store.loadSnapshots()
         snapshots = loaded.isEmpty ? Self.initialSnapshots : loaded

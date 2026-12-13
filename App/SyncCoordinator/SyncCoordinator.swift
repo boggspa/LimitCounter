@@ -46,6 +46,7 @@ final class SyncCoordinator {
     /// The progress callback runs on the main actor after each provider lands.
     func syncAll(
         userInitiated: Bool = false,
+        reads: KeychainService.RefreshReads? = nil,
         onProgress: (([QuotaSnapshot], [ProviderID: String]) -> Void)? = nil
     ) async {
         guard !isSyncing else { return }
@@ -80,7 +81,8 @@ final class SyncCoordinator {
                         account: scheduled.account,
                         client: scheduled.client,
                         previousSnapshot: previousSnapshots[scheduled.account],
-                        userInitiated: userInitiated
+                        userInitiated: userInitiated,
+                        reads: reads
                     )
                     return (scheduled.account, outcome)
                 }
@@ -108,7 +110,8 @@ final class SyncCoordinator {
                             account: scheduled.account,
                             client: scheduled.client,
                             previousSnapshot: previousSnapshots[scheduled.account],
-                            userInitiated: userInitiated
+                            userInitiated: userInitiated,
+                            reads: reads
                         )
                         return (scheduled.account, outcome)
                     }

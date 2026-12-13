@@ -9,6 +9,7 @@ public final class KeychainService {
     private let serviceName = "com.chrisizatt.LLMUsageCounter"
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+    private var revisions: [ProviderAccountKey: UInt64] = [:]
 
     private init() {}
 
@@ -22,8 +23,8 @@ public final class KeychainService {
     }
 
     public func credential(for account: ProviderAccountKey) -> ProviderCredential? {
-        guard let data = read(account: account.rawValue) else { return nil }
-        return try? decoder.decode(ProviderCredential.self, from: data)
+        guard case .value(let credential) = lookup(account, interactive: true) else { return nil }
+        return credential
     }
 
     /// Persists a credential and reports whether Keychain accepted the write.
@@ -38,7 +39,9 @@ public final class KeychainService {
     public func save(_ credential: ProviderCredential, for account: ProviderAccountKey) -> Bool {
         do {
             let data = try encoder.encode(credential)
-            return write(data: data, account: account.rawValue)
+            guard write(data: data, account: account.rawValue) else { return false }
+            revisions[account, default: 0] &+= 1
+            return true
         } catch {
             print("[KeychainService] Failed to encode credential for \(account.rawValue): \(error.localizedDescription)")
             return false
@@ -86,6 +89,7 @@ public final class KeychainService {
 
     public func delete(for account: ProviderAccountKey) {
         delete(account: account.rawValue)
+        revisions[account, default: 0] &+= 1
     }
 
     public func hasCredential(for providerID: ProviderID) -> Bool {
@@ -98,18 +102,67 @@ public final class KeychainService {
 
     // MARK: - Keychain Primitives
 
-    private func read(account: String) -> Data? {
-        let query: [CFString: Any] = [
-            kSecClass:            kSecClassGenericPassword,
-            kSecAttrService:      serviceName,
-            kSecAttrAccount:      account,
-            kSecReturnData:       true,
-            kSecMatchLimit:       kSecMatchLimitOne
+    enum Lookup {
+        case value(ProviderCredential?)
+        case unavailable
+    }
+
+    func readQuery(for account: ProviderAccountKey, interactive: Bool) -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: serviceName,
+            kSecAttrAccount as String: account.rawValue,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
         ]
+        #if os(macOS)
+        if !interactive { ClaudeCodeKeychainNoUIQuery.apply(to: &query) }
+        #endif
+        return query
+    }
+
+    func lookup(_ account: ProviderAccountKey, interactive: Bool) -> Lookup {
+        let query = readQuery(for: account, interactive: interactive)
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess else { return nil }
-        return result as? Data
+        if status == errSecItemNotFound { return .value(nil) }
+        guard status == errSecSuccess, let data = result as? Data,
+              let credential = try? decoder.decode(ProviderCredential.self, from: data) else { return .unavailable }
+        return .value(credential)
+    }
+
+    /// A sweep has two consumers, quota and history. Drop the saved result at
+    /// the second read, or at the end of quota sync if one consumer skipped it.
+    @MainActor
+    final class RefreshReads {
+        private let read: (ProviderAccountKey) -> Lookup
+        private let revision: (ProviderAccountKey) -> UInt64
+        private var saved: [ProviderAccountKey: (revision: UInt64, result: Lookup)] = [:]
+        private var finished = false
+
+        init(read: @escaping (ProviderAccountKey) -> Lookup, revision: @escaping (ProviderAccountKey) -> UInt64) {
+            self.read = read
+            self.revision = revision
+        }
+
+        func lookup(_ account: ProviderAccountKey) -> Lookup {
+            guard !finished else { return read(account) }
+            let current = revision(account)
+            if let cached = saved.removeValue(forKey: account), cached.revision == current { return cached.result }
+            let result = read(account)
+            saved[account] = (current, result)
+            return result
+        }
+
+        func finish() {
+            finished = true
+            saved.removeAll()
+        }
+    }
+
+    @MainActor
+    func refreshReads(userInitiated: Bool) -> RefreshReads {
+        RefreshReads(read: { self.lookup($0, interactive: userInitiated) }, revision: { self.revisions[$0, default: 0] })
     }
 
     private func write(data: Data, account: String) -> Bool {
