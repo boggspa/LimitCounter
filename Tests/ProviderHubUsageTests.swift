@@ -110,6 +110,18 @@ private struct ProviderHubUsageTests {
         try expectEqual(parsed[0].folderSHA256, "digest-media", "The folder digest is read")
         try expectEqual(parsed[0].timestamp.timeIntervalSince1970, 1_794_099_600.25, "The timestamp is read to the millisecond")
 
+        let whole = line.replacingOccurrences(of: ".250Z", with: "Z").replacingOccurrences(of: "abc", with: "last")
+        let log = String(repeating: " ", count: 512 * 1024 - 15) + line + "\r\n{bad}\n\n" + whole
+        try log.write(to: files[0], atomically: true, encoding: .utf8)
+        var streamed: [ProviderHubUsageRow] = []
+        try ProviderHubUsageReader.readRows(in: files[0]) { streamed.append($0) }
+        try expectEqual(streamed.map(\.requestID), ["abc", "last"], "Chunk boundaries preserve request order")
+        try expectEqual(streamed.last?.timestamp.timeIntervalSince1970, 1_794_099_600, "Whole seconds still parse")
+        do {
+            try ProviderHubUsageReader.readRows(in: files[0]) { _ in throw CancellationError() }
+            throw TestFailure.failed("The reader swallowed cancellation")
+        } catch is CancellationError {}
+
         // A row becomes a model usage call under its source, so the ledger counts it once.
         let call = ProviderHubUsageReader.call(for: parsed[0], source: "hub:codex")
         try expectEqual(call.id, "abc", "The request id is the call's identity")

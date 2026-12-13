@@ -12,7 +12,7 @@ import CryptoKit
 /// completed request, never rotated, each with a unique request id and the
 /// account that served it. A folder account names only a SHA-256 of its config
 /// folder, which this app can recompute from the same grant to match accounts.
-struct ProviderHubUsageRow: Equatable {
+nonisolated struct ProviderHubUsageRow: Equatable {
     var requestID: String
     var timestamp: Date
     var route: String
@@ -29,7 +29,7 @@ struct ProviderHubUsageRow: Equatable {
 // MARK: - ProviderHubAccount
 
 /// A Limit Counter account a Provider Hub row can belong to.
-struct ProviderHubAccount: Equatable {
+nonisolated struct ProviderHubAccount: Equatable {
     var key: ProviderAccountKey
     var label: String
     /// SHA-256 of the account's config folder, for the accounts that have one.

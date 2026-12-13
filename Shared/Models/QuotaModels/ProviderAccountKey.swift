@@ -18,7 +18,7 @@ import UIKit
 /// move. Additional accounts get an opaque slot and a user-chosen label kept in
 /// `ProviderAccountRegistry`. Slots are identity, labels are presentation:
 /// renaming "Work" to "Client" must not orphan its credential.
-public struct ProviderAccountKey: Hashable, Codable, CustomStringConvertible {
+nonisolated public struct ProviderAccountKey: Hashable, Codable, CustomStringConvertible {
     public static let primarySlot = ""
     public static let slotSeparator: Character = "#"
 

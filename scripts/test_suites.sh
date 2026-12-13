@@ -166,7 +166,8 @@ suite__provider_card_order() {
 
 suite__provider_hub_usage() {
   FLAGS=(-default-isolation MainActor)
-  SOURCES=(Shared/Models/QuotaModels/*.swift Shared/Models/QuotaModels/*/*.swift Shared/Models/ModelUsage*.swift Shared/Models/ModelTokenCounts.swift Shared/Models/LocalModelUsageSource.swift Shared/Models/TaskWraithBranding.swift Shared/Models/ModelRate*.swift Shared/Models/ModelCostRange.swift Shared/Models/ModelPricingStatus.swift App/Providers/ProviderHubUsageReader*.swift Tests/ProviderHubUsageTests.swift)
+  SOURCES=("${TS_MODEL_USAGE[@]}" Tests/ProviderHubUsageTests.swift)
+  LIBS=("${TS_SQLITE[@]}")
 }
 
 suite__provider_setup() {

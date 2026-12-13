@@ -4,7 +4,7 @@ import CryptoKit
 
 
 /// Reads Provider Hub's permanent usage ledger into this app's model usage ledger.
-enum ProviderHubUsageReader {
+nonisolated enum ProviderHubUsageReader {
     /// The folder inside Provider Hub's state directory that holds the ledger.
     static let directoryName = "usage-ledger"
     /// The source prefix every row this reader writes carries.
@@ -23,14 +23,15 @@ enum ProviderHubUsageReader {
     }
 
     /// The rows a ledger file holds, in the order it wrote them.
-    static func rows(in file: URL) -> [ProviderHubUsageRow] {
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
-        return text.split(separator: "\n", omittingEmptySubsequences: true).compactMap { line in
-            guard let data = line.data(using: .utf8),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let requestID = object["request_id"] as? String, !requestID.isEmpty,
-                  let time = object["time"] as? String, let timestamp = parseTime(time),
-                  let route = object["route"] as? String else { return nil }
+    static func readRows(in file: URL, emit: (ProviderHubUsageRow) throws -> Void) throws {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let whole = ISO8601DateFormatter()
+        _ = try ModelUsageLogParser.readLines(url: file) { object in
+            guard let requestID = object["request_id"] as? String, !requestID.isEmpty,
+                  let time = object["time"] as? String,
+                  let timestamp = fractional.date(from: time) ?? whole.date(from: time),
+                  let route = object["route"] as? String else { return }
             let account = object["account"] as? [String: Any] ?? [:]
             let usage = object["usage"] as? [String: Any] ?? [:]
             var tokens = ModelTokenCounts()
@@ -40,7 +41,7 @@ enum ProviderHubUsageReader {
             tokens.output = number(usage["output_tokens"])
             // Reasoning is a subset of the output, never an addition to it.
             tokens.reasoning = number(usage["reasoning_output_tokens"])
-            return ProviderHubUsageRow(
+            try emit(ProviderHubUsageRow(
                 requestID: requestID,
                 timestamp: timestamp,
                 route: route,
@@ -51,8 +52,14 @@ enum ProviderHubUsageReader {
                 folderSHA256: account["folder_sha256"] as? String,
                 tokens: tokens,
                 estimated: (object["estimated"] as? Bool) ?? false
-            )
+            ))
         }
+    }
+
+    static func rows(in file: URL) -> [ProviderHubUsageRow] {
+        var rows: [ProviderHubUsageRow] = []
+        try? readRows(in: file) { rows.append($0) }
+        return rows
     }
 
     /// The ledger source a row belongs under: the provider Hub served, and the
@@ -74,9 +81,8 @@ enum ProviderHubUsageReader {
     /// provider's primary account when it is the default one, and to no
     /// account of this app otherwise, so it keeps Hub's own account name.
     static func account(for row: ProviderHubUsageRow, accounts: [ProviderHubAccount]) -> ProviderHubAccount? {
-        let provider = ProviderAccountKey(providerID: ModelUsageSourceIdentity.hubHost(row.provider) ?? .openai,
-                                          slot: ProviderAccountKey.primarySlot)
-        let candidates = accounts.filter { $0.key.providerID == provider.providerID }
+        let provider = ModelUsageSourceIdentity.hubHost(row.provider) ?? .openai
+        let candidates = accounts.lazy.filter { $0.key.providerID == provider }
         if let digest = row.folderSHA256, !digest.isEmpty {
             if let match = candidates.first(where: { $0.folderSHA256 == digest }) { return match }
             if row.accountID == "default" { return candidates.first { $0.key.isPrimary } }
@@ -170,14 +176,6 @@ enum ProviderHubUsageReader {
         if let double = value as? Double { return double >= 0 ? double : 0 }
         if let int = value as? Int { return int >= 0 ? Double(int) : 0 }
         return 0
-    }
-
-    private static func parseTime(_ text: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: text) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text)
     }
 }
 
