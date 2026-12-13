@@ -14,9 +14,11 @@ nonisolated enum ProviderHubUsageReader {
     static let matchWindow: TimeInterval = 120
 
     /// The ledger files in a Provider Hub state folder, oldest name first.
-    static func ledgerFiles(in stateFolder: URL) -> [URL] {
+    static func ledgerFiles(in stateFolder: URL) throws -> [URL] {
         let folder = stateFolder.appendingPathComponent(directoryName, isDirectory: true)
-        let contents = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        let contents: [URL]
+        do { contents = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) }
+        catch CocoaError.fileReadNoSuchFile { return [] }
         return contents
             .filter { $0.lastPathComponent.hasSuffix(".jsonl") }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
@@ -24,10 +26,15 @@ nonisolated enum ProviderHubUsageReader {
 
     /// The rows a ledger file holds, in the order it wrote them.
     static func readRows(in file: URL, emit: (ProviderHubUsageRow) throws -> Void) throws {
+        try readRows(in: file, offset: 0, end: nil) { row, _ in try emit(row) }
+    }
+
+    static func readRows(in file: URL, offset: Int, end: Int?,
+                         emit: (ProviderHubUsageRow, Int) throws -> Void) throws {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let whole = ISO8601DateFormatter()
-        _ = try ModelUsageLogParser.readLines(url: file) { object in
+        _ = try ModelUsageLogParser.readPositionedLines(url: file, offset: offset, end: end) { object, position in
             guard let requestID = object["request_id"] as? String, !requestID.isEmpty,
                   let time = object["time"] as? String,
                   let timestamp = fractional.date(from: time) ?? whole.date(from: time),
@@ -52,14 +59,8 @@ nonisolated enum ProviderHubUsageReader {
                 folderSHA256: account["folder_sha256"] as? String,
                 tokens: tokens,
                 estimated: (object["estimated"] as? Bool) ?? false
-            ))
+            ), position)
         }
-    }
-
-    static func rows(in file: URL) -> [ProviderHubUsageRow] {
-        var rows: [ProviderHubUsageRow] = []
-        try? readRows(in: file) { rows.append($0) }
-        return rows
     }
 
     /// The ledger source a row belongs under: the provider Hub served, and the
@@ -91,57 +92,6 @@ nonisolated enum ProviderHubUsageReader {
         if row.accountID == "default" { return candidates.first { $0.key.isPrimary } }
         if let match = candidates.first(where: { $0.label == row.accountLabel && !$0.key.isPrimary }) { return match }
         return nil
-    }
-
-    /// The rows that no transcript already records, and the source each belongs under.
-    ///
-    /// Provider Hub serves the same requests the Codex and Claude CLIs write
-    /// to their own logs, so a row whose provider, moment and tokens match a
-    /// transcript call is the same request seen twice. Each transcript call
-    /// absorbs one row only, so a repeated request still counts once.
-    static func uniqueRows(_ rows: [ProviderHubUsageRow],
-                            existing: [(source: String, at: Date, output: Double, total: Double)]) -> [ProviderHubUsageRow] {
-        guard !rows.isEmpty else { return [] }
-        struct Slot: Hashable {
-            let source: String
-            let time: Double
-        }
-
-        let sources = Set(rows.compactMap { transcriptSource(for: $0.provider) })
-        var bySlot: [Slot: [Int]] = [:]
-        for (index, call) in existing.enumerated() where sources.contains(call.source) {
-            let time = floor(call.at.timeIntervalSince1970 / matchWindow)
-            bySlot[Slot(source: call.source, time: time), default: []].append(index)
-        }
-
-        var taken = Set<Int>()
-        return rows.filter { row in
-            guard let source = transcriptSource(for: row.provider) else { return true }
-            let time = floor(row.timestamp.timeIntervalSince1970 / matchWindow)
-            let outputTolerance = max(1, row.tokens.output * 0.01)
-            let totalTolerance = max(16, row.tokens.total * 0.01)
-            var bestIndex = Int.max
-            var bestDistance = TimeInterval.infinity
-            // Every match within 120 seconds lies in this slot or a neighbour.
-            // Keep the original input order as the tie-breaker across slots.
-            for neighbour in [time - 1, time, time + 1] {
-                guard let candidates = bySlot[Slot(source: source, time: neighbour)] else { continue }
-                for index in candidates where !taken.contains(index) {
-                    let call = existing[index]
-                    let distance = abs(call.at.timeIntervalSince(row.timestamp))
-                    guard distance <= matchWindow,
-                          abs(call.output - row.tokens.output) <= outputTolerance,
-                          abs(call.total - row.tokens.total) <= totalTolerance else { continue }
-                    if distance < bestDistance || (distance == bestDistance && index < bestIndex) {
-                        bestDistance = distance
-                        bestIndex = index
-                    }
-                }
-            }
-            guard bestIndex != Int.max else { return true }
-            taken.insert(bestIndex)
-            return false
-        }
     }
 
     /// The local log source that records a provider's CLI calls, if this app reads one.

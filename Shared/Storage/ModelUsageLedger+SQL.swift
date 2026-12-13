@@ -26,9 +26,19 @@ nonisolated extension ModelUsageLedger {
             """)
         defer { sqlite3_finalize(statement) }
         bind(source, 1, statement); bind(file, 2, statement)
-        guard sqlite3_step(statement) == SQLITE_ROW, sqlite3_column_type(statement, 0) != SQLITE_NULL else { return }
+        guard sqlite3_step(statement) == SQLITE_ROW else { throw error() }
+        guard sqlite3_column_type(statement, 0) != SQLITE_NULL else { return }
+        let instant = sqlite3_column_double(statement, 0)
+        let key = "hubDirty:" + source
+        if instant < (try metaValue(key).flatMap(Double.init) ?? .infinity) {
+            try setMetaValue(String(instant), for: key)
+        }
+        try noteChanged(at: instant)
+    }
+
+    func noteChanged(at instant: Double) throws {
         // Whole seconds a second early: the text is exact and never later than the call.
-        let earliest = Int64(floor(sqlite3_column_double(statement, 0))) - 1
+        let earliest = Int64(floor(instant)) - 1
         if let known = try metaValue(Self.changedKey).flatMap(Int64.init), known <= earliest { return }
         try setMetaValue(String(earliest), for: Self.changedKey)
     }

@@ -21,35 +21,50 @@ nonisolated enum ModelUsageLogParser {
 
     /// Reads one chunk inside its own pool: a long synchronous scan never drains the
     /// caller's pool, so autoreleased chunks would otherwise hold whole files resident.
-    static func nextChunk(_ handle: FileHandle) throws -> Data? {
-        try autoreleasepool { try handle.read(upToCount: 512 * 1024) }
+    static func nextChunk(_ handle: FileHandle, limit: Int = Int.max) throws -> Data? {
+        try autoreleasepool { try handle.read(upToCount: min(limit, 512 * 1024)) }
     }
 
     /// Streams JSON Lines objects; blank lines are skipped and anything else that is
     /// not an object is counted as malformed without stopping the file.
-    static func readLines(url: URL, _ handleObject: ([String: Any]) throws -> Void) throws -> Int {
+    static func readLines(url: URL, offset: Int = 0, end: Int? = nil,
+                          _ handleObject: ([String: Any]) throws -> Void) throws -> Int {
+        try readPositionedLines(url: url, offset: offset, end: end) { object, _ in try handleObject(object) }
+    }
+
+    static func readPositionedLines(url: URL, offset: Int, end: Int?,
+                                    _ handleObject: ([String: Any], Int) throws -> Void) throws -> Int {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
+        if offset > 0 { try handle.seek(toOffset: UInt64(offset)) }
+        var remaining = (end ?? Int.max) - offset
         var buffer = Data(), malformed = 0, skipping = false
+        var position = offset
         func consume(_ line: Data) throws {
             guard !line.allSatisfy({ $0 == 32 || $0 == 9 || $0 == 13 }) else { return }
             try autoreleasepool {
                 guard let json = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { malformed += 1; return }
-                try handleObject(json)
+                try handleObject(json, position)
             }
         }
-        while let chunk = try nextChunk(handle), !chunk.isEmpty {
+        while remaining > 0, let chunk = try nextChunk(handle, limit: remaining), !chunk.isEmpty {
+            remaining -= chunk.count
             try Task.checkCancellation()
             buffer.append(chunk)
             var start = buffer.startIndex
             while let newline = buffer[start...].firstIndex(of: 10) {
                 if !skipping { try consume(Data(buffer[start..<newline])) }
+                position += newline - start + 1
                 skipping = false
                 start = buffer.index(after: newline)
             }
             buffer.removeSubrange(buffer.startIndex..<start)
-            if buffer.count > 16 * 1024 * 1024 { buffer.removeAll(keepingCapacity: false); skipping = true; malformed += 1 }
+            if buffer.count > 16 * 1024 * 1024 {
+                position += buffer.count
+                buffer.removeAll(keepingCapacity: false); skipping = true; malformed += 1
+            }
         }
+        if end != nil && remaining != 0 { throw ModelUsageError.incompleteFile }
         if !skipping { try consume(buffer) }
         return malformed
     }

@@ -98,23 +98,10 @@ nonisolated final class ModelUsageLedger {
             bind(source, 1, delete); bind(file, 2, delete)
             defer { sqlite3_finalize(delete) }
             try step(delete)
-            let insert = try prepare("""
-                INSERT INTO calls VALUES(?,?,?,?,?,?,?)
-                ON CONFLICT(source,file,call) DO UPDATE SET
-                    at=MIN(calls.at,excluded.at), output=excluded.output, total=excluded.total, payload=excluded.payload
-                WHERE excluded.output > calls.output OR (excluded.output = calls.output AND excluded.total >= calls.total)
-                """)
+            let insert = try prepareCallInsert()
             defer { sqlite3_finalize(insert) }
             let malformed = try read { call in
-                guard call.tokens.isValid, call.tokens.total > 0 else { return }
-                sqlite3_reset(insert); sqlite3_clear_bindings(insert)
-                bind(source, 1, insert); bind(file, 2, insert); bind(call.id, 3, insert)
-                sqlite3_bind_double(insert, 4, call.timestamp.timeIntervalSince1970)
-                sqlite3_bind_double(insert, 5, call.tokens.output)
-                sqlite3_bind_double(insert, 6, call.tokens.total)
-                let payload = try encoder.encode(call)
-                _ = payload.withUnsafeBytes { sqlite3_bind_blob(insert, 7, $0.baseAddress, Int32($0.count), transient) }
-                try step(insert)
+                try insertCall(call, source: source, file: file, using: insert)
             }
             let metadata = try prepare("INSERT OR REPLACE INTO files VALUES(?,?,?,?,?,?)")
             defer { sqlite3_finalize(metadata) }
@@ -155,66 +142,26 @@ nonisolated final class ModelUsageLedger {
         try metaValue(Self.changedKey).flatMap(Int64.init).map { Date(timeIntervalSince1970: Double($0)) }
     }
 
-    /// Removes every row of the sources whose name starts with `prefix`, and the file
-    /// metadata that described them. A reader that re-reads its source from scratch uses
-    /// this first, so a source that has shrunk, changed its naming or lost an account
-    /// leaves nothing of itself behind.
-    func clearSources(withPrefix prefix: String) throws {
-        try execute("BEGIN IMMEDIATE")
-        do {
-            let earliest = try prepare("SELECT MIN(at) FROM calls WHERE source LIKE ?")
-            defer { sqlite3_finalize(earliest) }
-            bind(prefix + "%", 1, earliest)
-            var earliestAt: Double?
-            if sqlite3_step(earliest) == SQLITE_ROW, sqlite3_column_type(earliest, 0) != SQLITE_NULL {
-                earliestAt = sqlite3_column_double(earliest, 0)
-            }
-            let deleteCalls = try prepare("DELETE FROM calls WHERE source LIKE ?")
-            defer { sqlite3_finalize(deleteCalls) }
-            bind(prefix + "%", 1, deleteCalls); try step(deleteCalls)
-            let deleteFiles = try prepare("DELETE FROM files WHERE source LIKE ?")
-            defer { sqlite3_finalize(deleteFiles) }
-            bind(prefix + "%", 1, deleteFiles); try step(deleteFiles)
-            // The removed rows' own days must be rebuilt, so the rollup drops their tokens.
-            if let earliestAt {
-                let earliestWhole = Int64(floor(earliestAt)) - 1
-                let known = try metaValue(Self.changedKey).flatMap(Int64.init)
-                if known == nil || known! > earliestWhole {
-                    try setMetaValue(String(earliestWhole), for: Self.changedKey)
-                }
-            }
-            try execute("""
-                INSERT INTO meta VALUES('generation','1')
-                ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT)
-                """)
-            try execute("COMMIT")
-        } catch {
-            try? execute("ROLLBACK")
-            throw error
-        }
+    func prepareCallInsert() throws -> OpaquePointer? {
+        try prepare("""
+            INSERT INTO calls VALUES(?,?,?,?,?,?,?)
+            ON CONFLICT(source,file,call) DO UPDATE SET
+                at=MIN(calls.at,excluded.at), output=excluded.output, total=excluded.total, payload=excluded.payload
+            WHERE excluded.output > calls.output OR (excluded.output = calls.output AND excluded.total >= calls.total)
+            """)
     }
 
-    /// The calls the other sources hold near a moment, so a reader can tell a request
-    /// a transcript already records from one only it knows about.
-    func callsNear(from: Date, to: Date, excludingPrefix prefix: String) throws
-        -> [(source: String, at: Date, output: Double, total: Double)] {
-        let statement = try prepare("SELECT source,at,output,total FROM calls WHERE at>=?1 AND at<=?2 AND source NOT LIKE ?3")
-        defer { sqlite3_finalize(statement) }
-        sqlite3_bind_double(statement, 1, from.timeIntervalSince1970)
-        sqlite3_bind_double(statement, 2, to.timeIntervalSince1970)
-        bind(prefix + "%", 3, statement)
-        var result: [(source: String, at: Date, output: Double, total: Double)] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
-            guard let text = sqlite3_column_text(statement, 0) else { continue }
-            result.append((String(cString: text), Date(timeIntervalSince1970: sqlite3_column_double(statement, 1)),
-                           sqlite3_column_double(statement, 2), sqlite3_column_double(statement, 3)))
-        }
-        return result
+    func insertCall(_ call: ModelUsageCall, source: String, file: String, using insert: OpaquePointer?) throws {
+        guard call.tokens.isValid, call.tokens.total > 0 else { return }
+        sqlite3_reset(insert); sqlite3_clear_bindings(insert)
+        bind(source, 1, insert); bind(file, 2, insert); bind(call.id, 3, insert)
+        sqlite3_bind_double(insert, 4, call.timestamp.timeIntervalSince1970)
+        sqlite3_bind_double(insert, 5, call.tokens.output)
+        sqlite3_bind_double(insert, 6, call.tokens.total)
+        let payload = try encoder.encode(call)
+        _ = payload.withUnsafeBytes { sqlite3_bind_blob(insert, 7, $0.baseAddress, Int32($0.count), transient) }
+        try step(insert)
     }
-
-
-
-
 
     func malformedLines(source: String) throws -> Int {
         let statement = try prepare("SELECT COALESCE(SUM(malformed),0) FROM files WHERE source=?")
