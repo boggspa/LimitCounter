@@ -15,9 +15,9 @@ import Darwin
 extension ClaudeProviderClient {
     func fetchOAuthQuota(
         context: ClaudeAccountContext,
-        token: String,
-        allowKeychainPlanLookup: Bool
+        oauth: ClaudeQuotaCredential
     ) async throws -> QuotaSnapshot {
+        let token = oauth.accessToken
         guard let url = URL(string: "https://api.anthropic.com/api/oauth/usage") else {
             throw ProviderFetchError.networkError(underlying: URLError(.badURL))
         }
@@ -47,12 +47,7 @@ extension ClaudeProviderClient {
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
             let string = try container.decode(String.self)
-            let withFractional = ISO8601DateFormatter()
-            withFractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if let date = withFractional.date(from: string) { return date }
-            let plain = ISO8601DateFormatter()
-            plain.formatOptions = [.withInternetDateTime]
-            if let date = plain.date(from: string) { return date }
+            if let date = ISO8601Timestamp.date(from: string) { return date }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unparseable date: \(string)")
         }
 
@@ -68,10 +63,7 @@ extension ClaudeProviderClient {
         // second authenticated request is only made when the plan is unknown
         // or this token has not been profiled yet — once per token, and a
         // token from a `/login` to another account is a new token.
-        var plan = resolveClaudePlanInfo(
-            allowKeychainLookup: allowKeychainPlanLookup,
-            store: context.keychainStore
-        )
+        var plan = oauth.plan
         var accountFingerprint = context.cache.cachedFingerprint(forToken: token)
         var organizationID = context.cache.cachedOrganizationID(forToken: token)
         if plan == nil || accountFingerprint == nil || organizationID == nil,

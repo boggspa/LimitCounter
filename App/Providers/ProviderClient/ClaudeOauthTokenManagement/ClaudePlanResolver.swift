@@ -9,23 +9,6 @@ import Darwin
 #endif
 
 
-// MARK: - resolveClaudePlanInfo
-
-/// Maps the raw `subscriptionType` / `rateLimitTier` fields out of the
-/// `claudeAiOauth` keychain dict into a `ClaudePlanInfo`. Returns nil if
-/// the keychain entry doesn't exist or doesn't carry a subscription type
-/// (older Claude Code CLI builds) — in which case the caller falls back
-/// to the generic "Claude Code" label.
-///
-/// Important caveat: these fields are baked into the OAuth credential at
-/// the moment Claude Code CLI authorized, and Anthropic doesn't refresh
-/// them on token rotation. If a user upgrades from Pro to Max but never
-/// re-runs `/login` in the CLI, the keychain still reads "pro". The
-/// `/api/oauth/usage` response itself is the live source of truth for
-/// which model-specific meters actually exist for this token — see
-/// `fetchOAuthQuota` for that gate.
-
-
 // MARK: - ClaudePlanResolver
 
 nonisolated enum ClaudePlanResolver {
@@ -83,21 +66,25 @@ nonisolated enum ClaudePlanResolver {
 }
 
 
-// MARK: - resolveClaudePlanInfo
+nonisolated struct ClaudeQuotaCredential: Sendable {
+    let accessToken: String
+    private let subscription: String?
+    private let tier: String?
 
-nonisolated func resolveClaudePlanInfo(
-    allowKeychainLookup: Bool,
-    store: ClaudeKeychainStore
-) -> ClaudePlanInfo? {
-    guard allowKeychainLookup,
-          let creds = store.readBackup() else {
-        return nil
+    init(accessToken: String) {
+        self.accessToken = accessToken
+        subscription = nil
+        tier = nil
     }
-    let raw = creds.rawOAuthDict
 
-    return ClaudePlanResolver.resolve(
-        subscriptionType: raw["subscriptionType"] as? String,
-        rateLimitTier: raw["rateLimitTier"] as? String
-    )
+    init(_ credentials: ClaudeOAuthCredentials) {
+        accessToken = credentials.accessToken
+        subscription = credentials.rawOAuthDict["subscriptionType"] as? String
+        tier = credentials.rawOAuthDict["rateLimitTier"] as? String
+    }
+
+    var plan: ClaudePlanInfo? {
+        ClaudePlanResolver.resolve(subscriptionType: subscription, rateLimitTier: tier)
+    }
 }
 

@@ -93,7 +93,7 @@ actor ClaudeOAuthTokenManager {
         // reporting the old account until it nears expiry, hours later.
         if let cached, !cached.needsRefresh(buffer: cacheBuffer),
            readBudget == nil || !store.claudeCodeRewroteSinceBackup() {
-            return .token(cached.accessToken)
+            return .token(ClaudeQuotaCredential(cached))
         }
 
         let recoveryEnabled = readBudget != nil
@@ -102,7 +102,7 @@ actor ClaudeOAuthTokenManager {
             switch await readFromClaudeCode(using: budget, store: store) {
             case .credentials(let fromCLI):
                 if !fromCLI.needsRefresh(buffer: unusableBuffer) {
-                    return .token(fromCLI.accessToken)
+                    return .token(ClaudeQuotaCredential(fromCLI))
                 }
                 // Claude Code's own token has lapsed, so the CLI has not run in
                 // over eight hours. Only running it can mint another one.
@@ -113,7 +113,7 @@ actor ClaudeOAuthTokenManager {
                 // the cached token while it has life left, and otherwise say
                 // what unblocks the read.
                 if let cached, !cached.needsRefresh(buffer: unusableBuffer) {
-                    return .token(cached.accessToken)
+                    return .token(ClaudeQuotaCredential(cached))
                 }
                 return .requiresKeychainReapproval
             case .unavailable:
@@ -125,7 +125,7 @@ actor ClaudeOAuthTokenManager {
         // back. A cached token that has not actually expired is still worth
         // sending; the API call will say for certain whether it is dead.
         if let cached, !cached.needsRefresh(buffer: unusableBuffer) {
-            return .token(cached.accessToken)
+            return .token(ClaudeQuotaCredential(cached))
         }
 
         return recoveryEnabled ? .requiresUserInitiatedRecovery : .unavailable
@@ -138,14 +138,14 @@ actor ClaudeOAuthTokenManager {
         reason: String,
         readBudget: ClaudeCodeKeychainReadBudget?,
         store: ClaudeKeychainStore
-    ) async -> String? {
+    ) async -> ClaudeQuotaCredential? {
         guard let budget = permittedBudget(readBudget),
               case .credentials(let fromCLI) = await readFromClaudeCode(using: budget, store: store),
               fromCLI.accessToken != rejectedToken else {
             return nil
         }
         ClaudeOAuthLog.info("\(reason) — retrying with Claude Code's current keychain token")
-        return fromCLI.accessToken
+        return ClaudeQuotaCredential(fromCLI)
     }
 
     /// Clears the silent-read throttle so an explicit user action gets a real

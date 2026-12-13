@@ -28,7 +28,7 @@ import Darwin
 /// The price is that the meters go quiet once Claude Code has been idle for
 /// longer than a token lifetime. Running the CLI brings them straight back.
 enum ClaudeOAuthTokenResolution {
-    case token(String)
+    case token(ClaudeQuotaCredential)
     case unavailable
     case requiresUserInitiatedRecovery
     /// Claude Code's item is there and current, but macOS will not hand it

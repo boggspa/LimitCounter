@@ -294,6 +294,20 @@ private func testClaudePlanResolverRetainsCredentialFallback() throws {
     try expectEqual(plan?.displayName, "Max x5", "credential fallback plan")
 }
 
+private func testClaudeQuotaPlanStaysWithTheSelectedCredential() throws {
+    let first = ClaudeQuotaCredential(makeClaudeCredential(accessToken: "first"))
+    let payload = Data(#"{"claudeAiOauth":{"accessToken":"second","subscriptionType":"pro"}}"#.utf8)
+    guard let second = ClaudeKeychainStore.credentials(fromKeychainPayloadData: payload) else {
+        throw TestError.failure("invalid fixture sign-in")
+    }
+    let recovered = ClaudeQuotaCredential(second)
+    try expectEqual(first.accessToken, "first", "initial sign-in")
+    try expectEqual(first.plan?.displayName, "Max x20", "the first quota fetch keeps its own plan")
+    try expectEqual(recovered.accessToken, "second", "replacement sign-in")
+    try expectEqual(recovered.plan?.displayName, "Pro", "a retry uses the replacement sign-in's plan")
+    try expectEqual(ClaudeQuotaCredential(accessToken: "pasted").plan, nil, "a token without metadata uses the profile endpoint")
+}
+
 private func testClaudeOAuthCacheFreshReadsDoNotSlideTTL() throws {
     let storage = isolatedDefaults()
     defer { storage.defaults.removePersistentDomain(forName: storage.suiteName) }
@@ -1499,6 +1513,7 @@ private enum ClaudeUsageTestRunner {
         try testClaudeOpusWindowUsesSameRule()
         try testClaudeProfileResolvesLiveMax20Plan()
         try testClaudePlanResolverRetainsCredentialFallback()
+        try testClaudeQuotaPlanStaysWithTheSelectedCredential()
         try testClaudeOAuthCacheFreshReadsDoNotSlideTTL()
         try testClaudeOAuthCacheRejectsTranscriptSnapshots()
         try testClaudeOAuthCachePersistsQuotaOnlyAcrossInstances()

@@ -32,13 +32,12 @@ extension ClaudeProviderClient {
             enabled: claudeCodeKeychainFallbackEnabled,
             userInitiated: userInitiated
         )
-        var oauthToken = manualToken
+        var oauth = manualToken.map { ClaudeQuotaCredential(accessToken: $0) }
         var tokenAllowsKeychainRecovery = false
-        var tokenAllowsKeychainPlanLookup = false
         var requiresUserInitiatedKeychainRecovery = false
         var requiresKeychainReapproval = false
 
-        if oauthToken == nil {
+        if oauth == nil {
             // An explicit refresh is the user asking us to try properly, so
             // it lifts the throttle that spaces out background reads.
             if userInitiated {
@@ -49,8 +48,8 @@ extension ClaudeProviderClient {
                 store: context.keychainStore
             )
             switch resolution {
-            case .token(let token):
-                oauthToken = token
+            case .token(let credential):
+                oauth = credential
             case .requiresUserInitiatedRecovery:
                 requiresUserInitiatedKeychainRecovery = true
             case .requiresKeychainReapproval:
@@ -60,20 +59,19 @@ extension ClaudeProviderClient {
             }
             // Recovering from a rejected token means reading Claude Code's
             // item again, so it needs the same opt-in the first read did.
-            tokenAllowsKeychainRecovery = oauthToken != nil && claudeCodeReadBudget != nil
-            tokenAllowsKeychainPlanLookup = oauthToken != nil
+            tokenAllowsKeychainRecovery = oauth != nil && claudeCodeReadBudget != nil
         }
-        if oauthToken == nil {
-            oauthToken = Self.autoDetectedOAuthTokenFile(configDir: context.configDir)
+        if oauth == nil, let token = Self.autoDetectedOAuthTokenFile(configDir: context.configDir) {
+            oauth = ClaudeQuotaCredential(accessToken: token)
         }
-        if oauthToken == nil, requiresUserInitiatedKeychainRecovery {
+        if oauth == nil, requiresUserInitiatedKeychainRecovery {
             let renew = context.renewCommand
             let message = userInitiated
                 ? "No usable Claude Code sign-in for this account. Run `\(renew)`, then refresh again. If it says you are signed out, start `\(context.cliCommand)` and use /login."
                 : "Claude Code's sign-in for this account has expired, and only its CLI can renew it. Run `\(renew)` (it uses no quota), then refresh."
             throw ProviderFetchError.credentialExpired(message)
         }
-        if oauthToken == nil, requiresKeychainReapproval {
+        if oauth == nil, requiresKeychainReapproval {
             // Background refreshes never put up the macOS dialog, so when a
             // renewal has dropped this app from the item's grant the user has
             // to ask for it once more, from a refresh that is allowed to ask.
@@ -81,7 +79,7 @@ extension ClaudeProviderClient {
                 "Claude Code renewed its sign-in, and macOS wants you to approve Limit Counter's access to the new Keychain item. Click Refresh and choose Always Allow."
             )
         }
-        if let token = oauthToken, !token.isEmpty {
+        if let oauth, !oauth.accessToken.isEmpty {
             // 1) Serve fresh cached snapshot if we hit the endpoint very recently.
             if let cached = context.cache.fresh() {
                 print("[ClaudeProvider] Serving cached OAuth snapshot (fresh)")
@@ -97,26 +95,24 @@ extension ClaudeProviderClient {
             do {
                 return try await fetchOAuthSnapshotAndMerge(
                     context: context,
-                    token: token,
-                    credentials: credentials,
-                    allowKeychainPlanLookup: tokenAllowsKeychainPlanLookup
+                    oauth: oauth,
+                    credentials: credentials
                 )
             } catch let error as ProviderFetchError {
                 var effectiveError = error
                 if tokenAllowsKeychainRecovery,
                    error.shouldRecoverClaudeOAuthFromKeychain,
-                   let recoveredToken = await context.tokenManager.accessTokenAfterOAuthFailure(
-                    rejectedToken: token,
-                    reason: "OAuth usage fetch failed (\(error.localizedDescription))",
-                    readBudget: claudeCodeReadBudget,
+                   let recovered = await context.tokenManager.accessTokenAfterOAuthFailure(
+                       rejectedToken: oauth.accessToken,
+                       reason: "OAuth usage fetch failed (\(error.localizedDescription))",
+                       readBudget: claudeCodeReadBudget,
                        store: context.keychainStore
                    ) {
                     do {
                         return try await fetchOAuthSnapshotAndMerge(
                             context: context,
-                            token: recoveredToken,
-                            credentials: credentials,
-                            allowKeychainPlanLookup: true
+                            oauth: recovered,
+                            credentials: credentials
                         )
                     } catch let retryError as ProviderFetchError {
                         print("[ClaudeProvider] Claude Code keychain recovery retry failed (\(retryError.localizedDescription))")
@@ -175,15 +171,10 @@ extension ClaudeProviderClient {
     }
     func fetchOAuthSnapshotAndMerge(
         context: ClaudeAccountContext,
-        token: String,
-        credentials: ProviderCredential?,
-        allowKeychainPlanLookup: Bool
+        oauth: ClaudeQuotaCredential,
+        credentials: ProviderCredential?
     ) async throws -> QuotaSnapshot {
-        let oauthSnapshot = try await fetchOAuthQuota(
-            context: context,
-            token: token,
-            allowKeychainPlanLookup: allowKeychainPlanLookup
-        )
+        let oauthSnapshot = try await fetchOAuthQuota(context: context, oauth: oauth)
         // Seed the source-aware fallback immediately. Local transcript scans
         // can be slow on large histories and must never make a successful
         // quota response disappear if the coordinator timeout wins the race.
